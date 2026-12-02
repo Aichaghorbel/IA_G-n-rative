@@ -1,0 +1,682 @@
+--- Page 1 ---
+1 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+Plan d’études - Génie Informatique 
+ 
+1ère année : Tronc Commun 
+SEMESTRE 1 
+Groupe de Modules Matière Nombre de crédits accordés 
+GM 1 : Mathématiques 
+Fondamentales 
+Mathématiques pour l’ingénieur 2 
+Probabilité et Statistiques 2 
+GM 2 : Concepts de base 
+des systèmes 
+Système d’Exploitation 3 
+Transmission de données 2 
+GM 3 : Informatique 
+Fondamentale 1 
+Algorithmique et programmation procédurale en langage C 3 
+Programmation Python 3 
+Programmation Web 1 2 
+Bases de données 3 
+GM 4 : Architecture 
+Système 
+Architectures des Ordinateurs 2 
+Systèmes Logiques 2 
+GM 5 : Préparation à la 
+carrière 
+professionnelle 1 
+Préparation à la certification DELF I 3 
+CE et management des entreprises 1 
+Comptabilité pour l’ingénieur 1 
+Méthodologie de recherche 1 
+ 
+SEMESTRE 2 
+Groupe de Modules Matière Nombre de crédits accordés 
+GM 6 : Mathématiques 
+Appliquées 
+Analyse numérique 1 
+Recherche Opérationnelle et Aide à la Décision 2 
+Algorithmique II et Complexité des algorithmes 3 
+GM 7 : IA et multimédia 
+Intelligence Artificielle 3 
+Techniques multimédia 1 
+Programmation Web 2 2 
+GM 8 : Informatique 
+Fondamentale 2 
+Programmation Orientée Objets 3 
+Méthodologie d'analyse et de conception des logiciels 3 
+Théorie des Langages et Compilation 2 
+GM 9 : Administration 
+des systèmes et réseaux 1 
+Architecture et protocoles réseaux (CCNA1) 2 
+Administration des systèmes et réseaux sous Windows 2 
+Administration des systèmes et réseaux sous Linux (LPI 101) 2 
+GM 10 : Préparation à la 
+carrière professionnelle 2 
+Préparation à la certification DELF II 3 
+Projet personnel et environnement juridique 1
+
+--- Page 2 ---
+2 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+Plan d’études - Génie Informatique 
+ 
+2ème année : Génie Logiciel et Informatique Décisionnelle (GLID) 
+SEMESTRE 3 
+Groupe de Modules Matière Nombre de crédits accordés 
+GM 1 : Génie Logiciel 1 Ingénierie logicielle et cycle de vie des applications (SDLC) 3 Qualité logicielle, validation et tests 3 
+GM 2 : Systèmes 
+distribués 1 
+Programmation concurrente et parallèle 3 
+Développement de systèmes communicants 2 
+Programmation web avancée 3 
+GM 3 : Développement 
+logiciel 1 
+Programmation .NET 3 
+Architecture logicielle 2 
+GM 4 : Informatique 
+Décisionnelle 1 
+Entrepôts de données (Data Warehouse) 3 
+Administration des bases de données 2 
+Machine learning 3 
+GM 5 : Préparation à la 
+carrière professionnelle 3 
+Préparation à la certification IELTS 1 2 
+Analyse économique des projets innovants 1 
+ 
+SEMESTRE 4 
+Groupe de Modules Matière Nombre de crédits accordés 
+GM 6 : Génie Logiciel 2 Modélisation avancée des systèmes d'information 3 Applications d'entreprise : processus et intégration 3 
+GM 7 : Développement 
+logiciel 2 
+Développement de systèmes distribués 2 
+Framework web 2 
+Programmation mobile 2 
+GM 8 : Systèmes 
+distribués 2 
+Cloud Computing 3 
+Systèmes d'information intégrés (ERP) 2 
+GM 9 : Informatique 
+Décisionnelle 2 
+Apprentissage profond (Deep Learning) 3 
+Informatique décisionnelle (Business intelligence) 2 
+GM 10 : Préparation à la 
+carrière professionnelle 4 
+Préparation à la certification IELTS 2 2 
+Travail en équipe et leadership de l'ingénieur 1 
+Accompagnement des startups et création d'entreprise 1 
+GM 11 : Projet de fin 
+d’année 
+Projet de fin d'année 4
+
+--- Page 3 ---
+3 
+ 
+Plan d’études- Génie Informatique 
+ 
+3ème année : Génie Logiciel et Informatique Décisionnelle (GLID) 
+SEMESTRE 5 
+Groupe de Modules Matière Nombre de crédits accordés 
+GM1 : Préparation à la 
+carrière professionnelle 5 
+Préparation à l'environnement professionnel 1 
+Préparation à la certification IELTS 3 2 
+Gestion de projets 2 
+GM2 : Nouvelles 
+technologies 
+DevOps 3 
+Développement multiplateforme (Cross-Platform) 2 
+Architecture logicielle avancée 3 
+GM3 : Génie Logiciel 
+Avancé 
+Architecture de solutions d'entreprise agiles 3 
+Architecture orientée services (SOA) 2 
+GM4 : Informatique 
+Décisionnelle 3 
+Big Data 3 
+Science des données (Data Science) 3 
+OP 1 : Systèmes 
+distribués 3 
+Cloud computing 2 3 
+Internet des objets (IoT) 3 
+OP 2 : Systèmes 
+embarqués 
+Développement de systèmes embarqués 3 
+Systèmes automobiles embarqués 3 
+OP 3 : Sécurité Clean Architecture 3 Fondamentaux de la cybersécurité 3 
+OP 4 : IA avancée IA générative 3 Computer Vision 3 
+ 
+ 
+SEMESTRE 6 
+Groupe de Modules Matière Nombre de crédits accordés 
+GM 6 : Stages 
+Premier stage 3 
+Deuxième stage 3 
+Projet de Fin d’étude (PFE) 24
+
+--- Page 4 ---
+1 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+Plan d’études - Génie Informatique 
+ 
+1ère année : Tronc Commun 
+SEMESTRE 1 
+Groupe de Modules Matière Nombre de crédits accordés 
+GM 1 : Mathématiques 
+Fondamentales 
+Mathématiques pour l’ingénieur 2 
+Probabilité et Statistiques 2 
+GM 2 : Concepts de base 
+des systèmes 
+Système d’Exploitation 3 
+Transmission de données 2 
+GM 3 : Informatique 
+Fondamentale 1 
+Algorithmique et programmation procédurale en langage C 3 
+Programmation Python 3 
+Programmation Web 1 2 
+Bases de données 3 
+GM 4 : Architecture 
+Système 
+Architectures des Ordinateurs 2 
+Systèmes Logiques 2 
+GM 5 : Préparation à la 
+carrière 
+professionnelle 1 
+Préparation à la certification DELF I 3 
+CE et management des entreprises 1 
+Comptabilité pour l’ingénieur 1 
+Méthodologie de recherche 1 
+ 
+SEMESTRE 2 
+Groupe de Modules Matière Nombre de crédits accordés 
+GM 6 : Mathématiques 
+Appliquées 
+Analyse numérique 1 
+Recherche Opérationnelle et Aide à la Décision 2 
+Algorithmique II et Complexité des algorithmes 3 
+GM 7 : IA et multimédia 
+Intelligence Artificielle 3 
+Techniques multimédia 1 
+Programmation Web 2 2 
+GM 8 : Informatique 
+Fondamentale 2 
+Programmation Orientée Objets 3 
+Méthodologie d'analyse et de conception des logiciels 3 
+Théorie des Langages et Compilation 2 
+GM 9 : Administration 
+des systèmes et réseaux 1 
+Architecture et protocoles réseaux (CCNA1) 2 
+Administration des systèmes et réseaux sous Windows 2 
+Administration des systèmes et réseaux sous Linux (LPI 101) 2 
+GM 10 : Préparation à la 
+carrière professionnelle 2 
+Préparation à la certification DELF II 3 
+Projet personnel et environnement juridique 1
+
+--- Page 5 ---
+2 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+Plan d’études- Génie Informatique 
+ 
+2ème année : Science de Données et Intelligence Artificielle (SDIA) 
+SEMESTRE 3 
+Groupe de Modules Matière Nombre de crédits accordés 
+GM 1 : Intelligence 
+Artificielle 1 
+Machine Learning 3 
+Statistique Inférentielle 2 
+GM 2 : Systèmes 
+distribués 1 
+Programmation concurrente et parallèle 3 
+Développement de systèmes communicants 2 
+Programmation web avancée 3 
+GM 3 : Informatique 
+décisionnelle 
+Base de données NoSQL 3 
+Entrepôts de données (Data Warehouse) 3 
+GM 4 : Développement 
+logiciel pour l'IA 
+Architecture logicielle 2 
+Programmation avancée pour la data science 3 
+Deep Learning 3 
+GM 5 : Préparation à la 
+carrière professionnelle 3 
+Préparation à la certification IELTS 1 2 
+Analyse économique des projets innovants 1 
+ 
+SEMESTRE 4 
+Groupe de Modules Matière Nombre de crédits accordés 
+GM 6 : Business 
+Intelligence 2 
+Business intelligence 2 
+Gouvernance des données et DataOps 3 
+GM 7 : Développement 
+logiciel 
+Développement de systèmes distribués 2 
+Framework web 2 
+Programmation mobile 2 
+GM 8 : Systèmes 
+distribués 2 
+Cloud Computing 3 
+Big Data 2 
+GM 9 : Intelligence 
+Artificielle 2 
+Time Series Analytics 3 
+NLP : Transformers, LLM &Rag 3 
+GM 10 : Préparation à la 
+carrière professionnelle 4 
+Préparation à la certification IELTS 2 2 
+Travail en équipe et leadership de l'ingénieur 1 
+Accompagnement des startups et création d'entreprise 1 
+GM 11 : Projet de fin 
+d'année Projet de fin d'année 4
+
+--- Page 6 ---
+3 
+ 
+Plan d’études- Génie Informatique 
+ 
+3ème année : Science de Données et Intelligence Artificielle (SDIA) 
+SEMESTRE 5 
+Groupe de Modules Matière Nombre de crédits accordés 
+GM 1 : Préparation à la 
+carrière professionnelle 5 
+Préparation à l'environnement professionnel 1 
+Préparation à la certification IELTS 3 2 
+Gestion de projets 2 
+GM 2 : Nouvelles 
+technologies 
+MLOps 3 
+Développement multiplateforme (Cross-Platform) 2 
+Architecture logicielle avancée 3 
+GM 3 : Gestion avancée 
+des données massives 
+Gestion avancée des données 3 
+Traitement et Framework Big Data 2 
+GM 4 : Intelligence 
+Artificielle 3 
+Computer Vision 3 
+IA agentique 3 
+OP 1 : Systèmes 
+distribués 3 
+Cloud computing 2 3 
+Internet des objets (IoT) 3 
+OP 2 : Systèmes 
+embarqués 
+Développement des systèmes embarqués 3 
+Systèmes automobiles embarqués 3 
+OP 3 : Sécurité BlockChain 3 Fondamentaux de la cybersécurité 3 
+OP 4 : ERP et 
+Automatisation 
+IA for Testing 3 
+ERP 3 
+ 
+ 
+SEMESTRE 6 
+Module Matière Nombre de crédits accordés 
+GM 6 : Stages 
+Premier stage 3 
+Deuxième stage 3 
+Projet de Fin d’étude (PFE) 24
+
+--- Page 7 ---
+1 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+Plan d’études - Génie Informatique 
+ 
+1ère année : Tronc Commun 
+SEMESTRE 1 
+Groupe de Modules Matière Nombre de crédits accordés 
+GM 1 : Mathématiques 
+Fondamentales 
+Mathématiques pour l’ingénieur 2 
+Probabilité et Statistiques 2 
+GM 2 : Concepts de base 
+des systèmes 
+Système d’Exploitation 3 
+Transmission de données 2 
+GM 3 : Informatique 
+Fondamentale 1 
+Algorithmique et programmation procédurale en langage C 3 
+Programmation Python 3 
+Programmation Web 1 2 
+Bases de données 3 
+GM 4 : Architecture 
+Système 
+Architectures des Ordinateurs 2 
+Systèmes Logiques 2 
+GM 5 : Préparation à la 
+carrière 
+professionnelle 1 
+Préparation à la certification DELF I 3 
+CE et management des entreprises 1 
+Comptabilité pour l’ingénieur 1 
+Méthodologie de recherche 1 
+ 
+SEMESTRE 2 
+Groupe de Modules Matière Nombre de crédits accordés 
+GM 6 : Mathématiques 
+Appliquées 
+Analyse numérique 1 
+Recherche Opérationnelle et Aide à la Décision 2 
+Algorithmique II et Complexité des algorithmes 3 
+GM 7 : IA et multimédia 
+Intelligence Artificielle 3 
+Techniques multimédia 1 
+Programmation Web 2 2 
+GM 8 : Informatique 
+Fondamentale 2 
+Programmation Orientée Objets 3 
+Méthodologie d'analyse et de conception des logiciels 3 
+Théorie des Langages et Compilation 2 
+GM 9 : Administration 
+des systèmes et réseaux 1 
+Architecture et protocoles réseaux (CCNA1) 2 
+Administration des systèmes et réseaux sous Windows 2 
+Administration des systèmes et réseaux sous Linux (LPI 101) 2 
+GM 10 : Préparation à la 
+carrière professionnelle 2 
+Préparation à la certification DELF II 3 
+Projet personnel et environnement juridique 1
+
+--- Page 8 ---
+2 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+Plan d’études- Génie Informatique 
+ 
+2ème année : Administration Réseaux et Sécurité Informatique (ARSI) 
+SEMESTRE 3 
+Groupe de Modules Matière Nombre de crédits accordés 
+GM 1 : Sécurité 1 Fondamentaux de la cybersécurité 3 Cryptographie 3 
+GM 2 : Systèmes 
+distribués 1 
+Programmation concurrente et parallèle 3 
+Développement de systèmes communicants 2 
+Programmation web avancée 3 
+GM 3 : Administration 
+des réseaux et des 
+systèmes 2 
+Administration des systèmes et des réseaux 2 3 
+Architecture logicielle 2 
+Routage et commutation et réseau sans fil (CCNA2) 3 
+GM 4 : Informatique 
+décisionnelle 
+Analyse de données (Data Analytics) 2 
+Machine Learning 3 
+GM 5 : Préparation à la 
+carrière professionnelle 3 
+Préparation à la certification IELTS 1 2 
+Analyse économique des projets innovants 1 
+ 
+SEMESTRE 4 
+Groupe de Modules Matière Nombre de crédits accordés 
+GM 6 : Conception et 
+sécurité des réseaux 1 
+Conception de réseaux et technologies WAN (CCNA3) 3 
+Réseaux privés virtuels (VPN) 3 
+GM 7 : Développement 
+logiciel 
+Développement de systèmes distribués 2 
+Framework web 2 
+Programmation mobile 2 
+GM 8 : Systèmes 
+distribués 2 
+Cloud Computing 3 
+Apprentissage profond pour la sécurité 2 
+GM 9 : Sécurité 2 Audit de la sécurité des systèmes d'information 3 Systèmes de détection d'intrusions (IDS) 2 
+GM 10 : Préparation à la 
+carrière professionnelle 4 
+Préparation à la certification IELTS 2 2 
+Travail en équipe et leadership de l'ingénieur 1 
+Accompagnement des startups et création d'entreprise 1 
+GM 11 : Projet de fin 
+d'année Projet de fin d'année 4
+
+--- Page 9 ---
+3 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+Plan d’études- Génie Informatique 
+ 
+3ème année : Administration Réseaux et Sécurité Informatique (ARSI) 
+SEMESTRE 5 
+Groupe de Modules Matière Nombre de crédits accordés 
+GM 1 : Préparation à la 
+carrière professionnelle 5 
+Préparation à l’environnement professionnel 1 
+Préparation à la certification IELTS 3 2 
+Gestion de projets 2 
+GM 2 : Nouvelles 
+technologies 
+DevSecOps 3 
+Développement multiplateforme (Cross-Platform) 2 
+Architecture logicielle avancée 3 
+GM 3 : Conception et 
+sécurité des réseaux 2 
+Supervision des infrastructures réseaux : SOC & SIEM 3 
+Sécurité des infrastructures réseaux (CCNAS) 2 
+GM 4 : Sécurité 3 Pentesting (Ethical Hacking) 3 Cyber sécurité avancé 3 
+OP 1 : Systèmes 
+distribués 3 
+Cloud computing 2 3 
+Internet des objets (IoT) 3 
+OP 2 : Systèmes 
+embarqués 
+Développement des systèmes embarqués 3 
+Systèmes automobiles embarqués 3 
+OP 3 : QoS et 
+BlockChain 
+BlockChain 3 
+Qualité de service des réseaux (QoS) 3 
+OP 4 : IA avancée 
+ 
+IA générative 3 
+Big Data 3 
+ 
+SEMESTRE 6 
+Groupe de Modules Matière Nombre de crédits accordés 
+GM 6 : Stages 
+Premier stage 3 
+Deuxième stage 3 
+Projet de fin d'études (PFE) 24

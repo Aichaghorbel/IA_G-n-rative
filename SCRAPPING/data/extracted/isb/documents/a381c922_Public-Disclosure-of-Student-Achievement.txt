@@ -1,0 +1,31 @@
+--- Page 1 ---
+Public Disclosure of Student Achievement 
+ 
+ 
+Institution Name: International School of Business 
+ 
+Business Unit(s) included in this report: Business Administration department 
+ 
+Academic Period Covered: 2024-25 
+ 
+Date Report Posted: 26/01/2026 
+ 
+PROGRAM MEASURE TARGET RESULT 
+License in Business Administration 
+Graduation 75% 98.16% 
+Retention 80% 95.88% 
+Master in Business Administration Graduation 75% 100% Retention 80% 84.62% 
+ 
+ 
+Calculations for Measures 
+ 
+MEASURE DESCRIPTION AND HOW IT WAS CALCULATED 
+Graduation Rate 
+Program Graduation Rate = # graduates/ # starting 
+cohort(class) – (non-completers + transfers out). Graduates 
+included are those who completed within 150% of the 
+program length. 
+Retention Rate 
+Number of students who were active at the end of the 2023-24 
+academic year and returned as active students in the program 
+for the 2024-25 academic year.
