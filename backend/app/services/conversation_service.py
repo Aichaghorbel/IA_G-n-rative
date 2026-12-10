@@ -1,9 +1,21 @@
 import re
-from typing import Dict, List, Tuple
+import uuid
+from datetime import datetime, timedelta, timezone
+from typing import Any, Dict, List, Optional
+from sqlalchemy import func
 from sqlalchemy.orm import Session
-from app.models.conversation import Conversation, Message
-from app.models.document import Document
+from app.core.config import settings
+from app.core.exceptions import AppException, RateLimitExceededException
+from app.core.observability import log_event
+from app.models.conversation import Conversation, Message, Reponse
+from app.models.visitor_session import VisitorSession as VisitorSessionModel
 from app.schemas.conversation import MessageResponse, MessageSource
+from app.services.llm_service import llm_service
+from app.services.session_memory_service import session_memory_service
+
+
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 class ConversationService:
@@ -42,101 +54,209 @@ class ConversationService:
         return "autre"
 
     @staticmethod
+    def extract_profile_facts(text: str, lang: str) -> Dict[str, Any]:
+        """Extrait des indices de profil non intrusifs pour enrichir la mémoire temporaire (US-006)."""
+        lowered = text.lower()
+        facts: Dict[str, Any] = {"langue": lang}
+
+        if "bac" in lowered:
+            facts["niveau"] = "Baccalauréat"
+        elif "licence" in lowered:
+            facts["niveau"] = "Licence"
+        elif "prépa" in lowered or "prepa" in lowered:
+            facts["niveau"] = "Prépa"
+        elif "master" in lowered or "mastère" in lowered:
+            facts["niveau"] = "Mastère"
+
+        if "génie logiciel" in lowered or "genie logiciel" in lowered:
+            facts["formation_envisagee"] = "Cycle Ingénieur en Génie Logiciel & Informatique"
+        elif "business analytics" in lowered:
+            facts["formation_envisagee"] = "Licence Business Analytics"
+        elif "informatique" in lowered:
+            facts["formation_envisagee"] = "Informatique (IIT)"
+        elif "finance" in lowered or "gestion" in lowered:
+            facts["formation_envisagee"] = "Gestion / Finance (ISB)"
+
+        interets = []
+        for kw, label in (
+            ("math", "Mathématiques"),
+            ("info", "Informatique"),
+            ("ia", "Intelligence Artificielle"),
+            ("data", "Data / Analytics"),
+            ("finance", "Finance"),
+            ("marketing", "Marketing"),
+        ):
+            if kw in lowered:
+                interets.append(label)
+        if interets:
+            facts["interets"] = interets
+        return facts
+
+    @staticmethod
+    def resolve_visitor_session(db: Session, conversation: Conversation) -> Optional[VisitorSessionModel]:
+        """Retrouve la VisitorSession US-006 associée à la conversation (si existante)."""
+        token_uuid = None
+        if conversation.visiteur and conversation.visiteur.sessionToken:
+            token_uuid = conversation.visiteur.sessionToken
+        elif conversation.candidat and conversation.candidat.visiteur:
+            token_uuid = conversation.candidat.visiteur.sessionToken
+        if not token_uuid:
+            return None
+        try:
+            return db.get(VisitorSessionModel, uuid.UUID(str(token_uuid)))
+        except (ValueError, TypeError):
+            return None
+
+    @staticmethod
+    def _fallback_reply(lang: str) -> str:
+        if lang == "arabizi":
+            return (
+                "Mar7ba bik f SmartCampus AI! L'assistant LLM est temporairement indisponible, "
+                "ama tnajjem tchouf l'IIT (Licence Informatique, Prépa, Ingénieur) w l'ISB (Business Analytics, Finance). "
+                "L'information administrative détaillée te5ouha mel service admissions (contact@smartcampus.tn)."
+            )
+        if lang == "tn":
+            return (
+                "مرحباً بك في SmartCampus AI! خدمة الذكاء الاصطناعي غير متوفرة مؤقتاً. "
+                "تقدم IIT مسارات الإجازة والتحضيرية والهندسة، وتقدم ISB مسارات إدارة الأعمال وتحليل البيانات. "
+                "للمعلومات الإدارية الرسمية يرجى التواصل مع مصلحة القبول."
+            )
+        return (
+            "Le service de génération LLM est temporairement indisponible. "
+            "Pour rappel, l'IIT propose des parcours Licence, Cycle Préparatoire et Cycle Ingénieur, "
+            "et l'ISB des parcours en Business Analytics, Finance et Management. "
+            "Pour toute information administrative officielle (frais exacts, dates limites), veuillez contacter le service des admissions (contact@smartcampus.tn)."
+        )
+
+    @staticmethod
+    def assert_rate_limit(
+        db: Session,
+        conversation: Conversation,
+        visitor_session: Optional[VisitorSessionModel] = None,
+    ) -> None:
+        """Anti-abus du chat ouvert aux visiteurs : N messages / minute / conversation."""
+        if (
+            visitor_session is not None
+            and visitor_session.user_message_count >= settings.SESSION_MAX_USER_MESSAGES
+        ):
+            raise RateLimitExceededException(retry_after=3600, limit=settings.SESSION_MAX_USER_MESSAGES)
+        since = _utcnow() - timedelta(minutes=1)
+        recent = (
+            db.query(func.count(Message.idMessage))
+            .filter(Message.conversation_id == conversation.idConversation, Message.dateEnvoi >= since)
+            .scalar()
+        )
+        if recent >= settings.SESSION_MESSAGES_PER_MINUTE:
+            raise RateLimitExceededException(retry_after=60, limit=settings.SESSION_MESSAGES_PER_MINUTE)
+
+    @staticmethod
     def process_message(
         db: Session,
         conversation: Conversation,
-        user_text: str
+        user_text: str,
+        *,
+        strict_llm: Optional[bool] = None,
     ) -> MessageResponse:
         """
-        Traite le message du candidat :
+        Traite un message (Visiteur ou Candidat) selon le diagramme de classes :
+        Message (question) -> 1 Reponse (réponse générée).
         1. Détection de langue et d'intention
-        2. Mémorisation du profil (intérêts, niveau)
-        3. Consultation RAG
-        4. Génération de réponse structurée
+        2. Chargement du contexte mémoire US-006 (ou historique conversation) + catalogue officiel
+        3. Appel au service LLM (Qwen 2.5 7B via Ollama) avec garde-fous officiels
+        4. Enregistrement du Message/Reponse et mise à jour de la mémoire temporaire US-006
         """
+        visitor_session = ConversationService.resolve_visitor_session(db, conversation)
+        ConversationService.assert_rate_limit(db, conversation, visitor_session)
         lang = ConversationService.detect_language(user_text)
         intent = ConversationService.detect_intent(user_text)
+        now = _utcnow()
+        if visitor_session is not None:
+            session_context = session_memory_service.get_context(db, visitor_session)
+        else:
+            # Fallback sur l'historique de la conversation elle-même (ex. candidat sans session visiteur)
+            prev_msgs = (
+                db.query(Message)
+                .filter(Message.conversation_id == conversation.idConversation)
+                .order_by(Message.idMessage.asc())
+                .all()
+            )
+            hist: List[Dict[str, str]] = []
+            for m in prev_msgs[-settings.LLM_CONTEXT_WINDOW_MESSAGES:]:
+                hist.append({"role": "user", "content": m.contenu})
+                if m.reponse:
+                    hist.append({"role": "assistant", "content": m.reponse.contenu})
+            session_context = {"profile": {}, "messages": hist}
 
-        # Enregistrement du message utilisateur
+        official_context, _ = llm_service.get_official_formations_context(db)
+
+        use_strict = settings.LLM_STRICT_MODE if strict_llm is None else strict_llm
+        meta: Dict[str, Any] = {}
+        try:
+            llm_res = llm_service.generate_reply(
+                user_message=user_text,
+                session_context=session_context,
+                official_context=official_context,
+            )
+            reply_text = llm_res.content[:2000]
+            meta = {
+                "model": llm_res.model,
+                "provider": llm_res.provider,
+                "latency_ms": llm_res.latency_ms,
+                "context_messages_used": llm_res.context_messages_used,
+                "llm_available": True,
+            }
+        except AppException as exc:
+            if use_strict:
+                raise
+            log_event("WARNING", "llm", f"Fallback conversationnel activé ({exc.code})")
+            reply_text = ConversationService._fallback_reply(lang)
+            meta = {
+                "model": "fallback",
+                "provider": settings.LLM_PROVIDER,
+                "context_messages_used": len(session_context.get("messages") or []),
+                "llm_available": False,
+                "fallback_reason": exc.code,
+            }
+
         user_msg = Message(
-            conversation_id=conversation.id,
-            role="user",
-            content=user_text,
-            language_detected=lang,
-            metadata_json={"intent": intent}
+            conversation_id=conversation.idConversation,
+            contenu=user_text[:2000],
+            dateEnvoi=now,
         )
         db.add(user_msg)
+        db.flush()
 
-        # Recherche de sources RAG potentielles
-        sources: List[MessageSource] = []
-        rag_doc = db.query(Document).filter(Document.status == "INDEXED").first()
-        if rag_doc and ("iit" in user_text.lower() or "isb" in user_text.lower() or "formation" in user_text.lower()):
-            sources.append(MessageSource(
-                document_id=rag_doc.id,
-                title=f"Guide académique {rag_doc.etablissement} 2026-2027",
-                page=2,
-                url=f"/documents/{rag_doc.id}"
-            ))
-
-        # Réponse personnalisée selon la langue et le contexte
-        if lang == "arabizi":
-            reply_text = (
-                "Mar7ba bik f SmartCampus AI! L'IIT t9addem Licence Informatique (3 snin), "
-                "Cycle Prépa (2 snin) w Génie Logiciel (5 snin). L'ISB t9addem Business Analytics w Finance. "
-                "Nnajmou nchoufou chnowa l parcours l'ansab l profil mte3ek!"
-            )
-        elif lang == "tn":
-            reply_text = (
-                "مرحباً بك في SmartCampus AI! في الـ IIT فما إجازة في الإعلامية (3 سنوات)، "
-                "مرحلة تحضيرية وشهادة مهندس. وفي الـ ISB فما مسارات إدارة أعمال وتحليل بيانات. "
-                "تحب نعملو تقييم ونشوفو أما أحسن تكوين يواتيك؟"
-            )
-        else:
-            reply_text = (
-                "L'IIT propose 3 grands cursus d'excellence : la Licence Informatique (3 ans), "
-                "le Cycle Préparatoire intégré (2 ans) et le Cycle Ingénieur (Génie Logiciel, Télécom, Mécanique). "
-                "L'ISB propose quant à elle des cursus en Business Analytics, Finance et Management. "
-                "Chaque formation a ses propres conditions d'admission."
-            )
-
-        # Mise à jour de la mémoire conversationnelle
-        memory = conversation.memory_summary or {}
-        interets = memory.get("interets", [])
-        if "informatique" in user_text.lower() and "informatique" not in interets:
-            interets.append("informatique")
-        if "gestion" in user_text.lower() and "gestion" not in interets:
-            interets.append("gestion")
-        memory["interets"] = interets
-        conversation.memory_summary = memory
-        conversation.language_detected = lang
-        conversation.intent_detected = intent
-
-        # Enregistrement du message assistant
-        bot_msg = Message(
-            conversation_id=conversation.id,
-            role="assistant",
-            content=reply_text,
-            language_detected=lang,
-            sources=[s.model_dump() for s in sources],
-            metadata_json={
-                "latency_ms": 320,
-                "tokens_used": 115,
-                "model": "qwen2.5-7b-instruct",
-                "intent": intent
-            }
+        reponse = Reponse(
+            message_id=user_msg.idMessage,
+            contenu=reply_text[:2000],
+            date=_utcnow(),
+            source=None,
         )
-        db.add(bot_msg)
+        db.add(reponse)
+        conversation.dateDernierModification = reponse.date
         db.commit()
-        db.refresh(bot_msg)
+        db.refresh(reponse)
+
+        if visitor_session is not None:
+            try:
+                session_memory_service.add_message(db, visitor_session, "user", user_text)
+                session_memory_service.add_message(db, visitor_session, "assistant", reply_text)
+                facts = ConversationService.extract_profile_facts(user_text, lang)
+                if facts:
+                    session_memory_service.update_profile(db, visitor_session, facts)
+            except RateLimitExceededException:
+                raise
+            except Exception as exc:
+                log_event("WARNING", "llm", f"Synchronisation mémoire session ignorée ({type(exc).__name__})")
 
         return MessageResponse(
-            message_id=bot_msg.id,
+            message_id=user_msg.idMessage,
             response=reply_text,
             language_detected=lang,
             intent_detected=intent,
-            sources=sources,
-            metadata=bot_msg.metadata_json,
-            created_at=bot_msg.created_at
+            sources=[],
+            metadata=meta,
+            created_at=reponse.date,
         )
 
 

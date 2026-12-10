@@ -2,12 +2,14 @@ from datetime import datetime, timezone
 from typing import List, Optional
 from fastapi import APIRouter, Depends, Query, Response
 from app.api.deps import PaginationQuery, require_roles
+from app.core.config import settings
 from app.schemas.admin import (
     AgentDetailStatus,
     AgentSupervisionResponse,
     LogEntryResponse,
     TechMetricsResponse
 )
+from app.services.llm_service import llm_service
 
 router = APIRouter()
 
@@ -72,12 +74,13 @@ def get_agents_status(
     admin=Depends(require_roles("Administrateur"))
 ):
     now = datetime.now(timezone.utc)
+    llm_health = llm_service.health_check()
     return AgentSupervisionResponse(
         llm=AgentDetailStatus(
-            status="healthy",
-            latency_ms=340.0,
+            status=llm_health["status"],
+            latency_ms=llm_health["latency_ms"] or 0.0,
             queue_length=0,
-            model_name="qwen2.5-7b-instruct"
+            model_name=settings.LLM_MODEL,
         ),
         rag=AgentDetailStatus(
             status="healthy",

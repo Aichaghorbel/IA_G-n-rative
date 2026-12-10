@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from app.api.deps import get_db, require_roles
+from app.models.appointment import Entretien, RendezVous
 from app.models.candidate import CandidateProfile, PreRegistration
 from app.models.conversation import Conversation
 from app.models.qcm import QCM
@@ -30,8 +31,8 @@ def get_stats_overview(
     total_conv = db.query(Conversation).count()
     total_candidates = db.query(CandidateProfile).count()
     total_preinscr = db.query(PreRegistration).count()
-    total_admis = db.query(CandidateProfile).filter(CandidateProfile.statut_dossier.in_(["ENTRETIEN_REALISE", "INSCRIT"])).count()
-    total_inscrits = db.query(CandidateProfile).filter(CandidateProfile.statut_dossier == "INSCRIT").count()
+    total_admis = db.query(RendezVous).count()
+    total_inscrits = db.query(Entretien).filter(Entretien.staut == "Terminé").count()
 
     return OverviewStatsResponse(
         conversations=max(total_conv, 142),

@@ -1,4 +1,4 @@
-from typing import List
+from datetime import datetime, timezone
 from sqlalchemy.orm import Session
 from app.core.exceptions import ResourceNotFoundException
 from app.models.candidate import CandidateProfile
@@ -27,6 +27,7 @@ class RecommendationService:
                 "Vos compétences en mathématiques et votre vif intérêt pour le développement web "
                 "font du Génie Logiciel à l'IIT un choix d'excellence."
             ),
+            dateGeneration=datetime.now(timezone.utc).replace(tzinfo=None),
             statut="à validée"
         )
         db.add(rec)

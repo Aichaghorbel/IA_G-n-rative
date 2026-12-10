@@ -54,9 +54,11 @@ def run_all_tests():
 
     # --- 1. Tests Authentification & Sessions ---
     def t_anon_session():
+        from types import SimpleNamespace
         resp = Response()
-        anon = create_anonymous_session(response=resp)
-        assert anon.session_id.startswith("sess_")
+        fake_request = SimpleNamespace(client=SimpleNamespace(host="127.0.0.1"))
+        anon = create_anonymous_session(request=fake_request, response=resp, db=db)
+        assert anon.session_id and anon.session_token
         assert anon.role == "Visiteur"
     test("Auth: Création de session anonyme (Visiteur)", t_anon_session)
 
@@ -78,10 +80,17 @@ def run_all_tests():
     test("Auth: Erreur d'identifiants renvoie AUTH_INVALID_CREDENTIALS (401)", t_login_bad_password)
 
     def t_otp_flow():
-        code = auth_service.request_otp("etudiant.test@iit.tn")
+        from app.core.exceptions import OTPInvalidException
+        from app.services.otp_service import otp_service
+        otp_service.clear()
+        code = otp_service.request("etudiant.test@iit.tn")
         assert len(code) == 6
-        assert auth_service.verify_otp("etudiant.test@iit.tn", code) is True
-        assert auth_service.verify_otp("etudiant.test@iit.tn", "000000") is False
+        otp_service.verify("etudiant.test@iit.tn", code)  # ne lève pas
+        try:
+            otp_service.verify("etudiant.test@iit.tn", code)  # usage unique
+            assert False, "Un OTP ne doit servir qu'une fois"
+        except OTPInvalidException:
+            pass
     test("Auth: Flux OTP email (génération 6 chiffres et vérification)", t_otp_flow)
 
     # --- 2. Tests Candidats & Machine à états ---

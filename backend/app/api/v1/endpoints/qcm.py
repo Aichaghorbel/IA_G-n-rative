@@ -8,8 +8,10 @@ Question lié à QCM. ReponseQuestion liée à Question uniquement.
 from typing import Optional
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
-from app.api.deps import get_current_principal, get_db, require_roles
-from app.core.exceptions import ResourceNotFoundException
+from app.api.ownership import assert_can_access_candidat
+from app.api.deps import get_db, require_roles
+from app.core.exceptions import AppException, ResourceNotFoundException
+from app.core.rbac import Role
 from app.models.qcm import QCM, Preinscription
 from app.schemas.qcm import (
     QuestionDTO,
@@ -34,10 +36,21 @@ def generate_qcm(
     principal=Depends(require_roles("Visiteur", "Candidat")),
     db: Session = Depends(get_db)
 ):
-    # Vérifie que la préinscription existe
+    # Vérifie que la préinscription existe et appartient à l'appelant
     preinscription = db.query(Preinscription).filter(Preinscription.id == preinscription_id).first()
     if not preinscription:
         raise ResourceNotFoundException("préinscription", preinscription_id)
+    assert_can_access_candidat(
+        db, principal, preinscription.candidat_id,
+        resource="préinscription", resource_id=preinscription_id,
+    )
+    if preinscription.qcm is not None:
+        raise AppException(
+            status_code=409,
+            code="QCM_001",
+            message="Un QCM existe déjà pour cette préinscription",
+            details={"qcm_id": preinscription.qcm.id, "preinscription_id": preinscription_id},
+        )
 
     qcm = qcm_service.generate_qcm(db, preinscription_id=preinscription_id)
 
@@ -70,6 +83,10 @@ def get_qcm(
     qcm = db.query(QCM).filter(QCM.id == qcm_id).first()
     if not qcm:
         raise ResourceNotFoundException("QCM", qcm_id)
+    prereg = db.query(Preinscription).filter(Preinscription.id == qcm.preinscription_id).first()
+    if not prereg:
+        raise ResourceNotFoundException("QCM", qcm_id)
+    assert_can_access_candidat(db, principal, prereg.candidat_id, resource="QCM", resource_id=qcm_id)
 
     questions_dto = [
         QuestionDTO(id=q.id, contenu=q.contenu, niveau=q.niveau, categorie=q.categorie)
@@ -98,6 +115,13 @@ def submit_answers(
     principal=Depends(require_roles("Visiteur", "Candidat")),
     db: Session = Depends(get_db)
 ):
+    qcm = db.query(QCM).filter(QCM.id == qcm_id).first()
+    if not qcm:
+        raise ResourceNotFoundException("QCM", qcm_id)
+    prereg = db.query(Preinscription).filter(Preinscription.id == qcm.preinscription_id).first()
+    if not prereg:
+        raise ResourceNotFoundException("QCM", qcm_id)
+    assert_can_access_candidat(db, principal, prereg.candidat_id, resource="QCM", resource_id=qcm_id)
     return qcm_service.evaluate_qcm(db, qcm_id, data.reponses)
 
 
@@ -115,10 +139,14 @@ def get_qcm_result(
     qcm = db.query(QCM).filter(QCM.id == qcm_id).first()
     if not qcm:
         raise ResourceNotFoundException("QCM", qcm_id)
+    prereg = db.query(Preinscription).filter(Preinscription.id == qcm.preinscription_id).first()
+    if not prereg:
+        raise ResourceNotFoundException("QCM", qcm_id)
+    assert_can_access_candidat(db, principal, prereg.candidat_id, resource="QCM", resource_id=qcm_id)
 
     # Les détails ne sont visibles que par l'enseignant et l'admin
     details = None
-    if principal.type_user in ["Enseignant", "Responsable"]:
+    if Role.normalize(principal.role) in (Role.ENSEIGNANT, Role.ADMINISTRATEUR):
         details = {"questions_total": len(qcm.questions), "score": qcm.score}
 
     return QCMResultResponse(

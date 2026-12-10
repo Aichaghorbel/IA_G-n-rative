@@ -11,6 +11,8 @@ Principes appliqués :
     * 1-to-1 Association (RendezVous -> 0..1 Entretien).
 """
 
+from datetime import datetime, timezone
+
 from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, Boolean
 from sqlalchemy.orm import relationship
 from app.core.database import Base
@@ -136,3 +138,11 @@ class Notification(Base):
     @property
     def is_read(self) -> bool:
         return not self.envoyee
+
+    @is_read.setter
+    def is_read(self, val: bool) -> None:
+        self.envoyee = not bool(val)
+
+    @property
+    def created_at(self) -> datetime:
+        return self.dateEnvoi or datetime.now(timezone.utc).replace(tzinfo=None)

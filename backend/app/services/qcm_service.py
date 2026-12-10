@@ -99,6 +99,7 @@ class QCMService:
         score = round((correct_count / total) * 100, 1)
 
         qcm.score = score
+        qcm.datePassation = date.today()
         db.commit()
         db.refresh(qcm)
 

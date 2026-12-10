@@ -7,6 +7,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.utils import get_openapi
 from fastapi.responses import JSONResponse
+from sqlalchemy import text
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api.v1.api_router import api_router
@@ -17,19 +18,54 @@ from app.core.security import get_password_hash
 from app.models.user import User
 
 
+def _sync_postgres_schema() -> None:
+    """Assure la compatibilité idempotente d'une base PostgreSQL existante avec les modèles actuels."""
+    if engine.dialect.name != "postgresql":
+        return
+    statements = [
+        "ALTER TABLE public.users ADD COLUMN IF NOT EXISTS is_active boolean NOT NULL DEFAULT true",
+        "ALTER TABLE public.users ADD COLUMN IF NOT EXISTS token_version integer NOT NULL DEFAULT 0",
+        "ALTER TABLE public.users ADD COLUMN IF NOT EXISTS failed_login_attempts integer NOT NULL DEFAULT 0",
+        "ALTER TABLE public.users ADD COLUMN IF NOT EXISTS locked_until timestamp without time zone",
+        "ALTER TABLE public.users ADD COLUMN IF NOT EXISTS must_change_password boolean NOT NULL DEFAULT false",
+        "ALTER TABLE public.users ADD COLUMN IF NOT EXISTS last_login_at timestamp without time zone",
+        "ALTER TABLE public.formations ADD COLUMN IF NOT EXISTS statut_publication character varying(50) NOT NULL DEFAULT 'publie'",
+        "ALTER TABLE public.formations ADD COLUMN IF NOT EXISTS date_debut_validite date",
+        "ALTER TABLE public.formations ADD COLUMN IF NOT EXISTS date_fin_validite date",
+        "ALTER TABLE public.tarifs ADD COLUMN IF NOT EXISTS modalites_paiement character varying(500)",
+        """DO $$ BEGIN
+            IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='candidats' AND column_name='statut_dossier') THEN
+                ALTER TABLE public.candidats ALTER COLUMN statut_dossier SET DEFAULT 'EXPLORATION';
+                ALTER TABLE public.candidats ALTER COLUMN statut_dossier DROP NOT NULL;
+            END IF;
+            IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='messages' AND column_name='role') THEN
+                ALTER TABLE public.messages ALTER COLUMN role SET DEFAULT 'user';
+                ALTER TABLE public.messages ALTER COLUMN role DROP NOT NULL;
+            END IF;
+            IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='recommendations' AND column_name='formation_id') THEN
+                ALTER TABLE public.recommendations ALTER COLUMN formation_id DROP NOT NULL;
+            END IF;
+        END $$""",
+    ]
+    with engine.begin() as conn:
+        for stmt in statements:
+            conn.execute(text(stmt))
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Initialisation au démarrage : création des tables et utilisateur admin initial."""
     Base.metadata.create_all(bind=engine)
+    _sync_postgres_schema()
 
     # Initialisation de l'administrateur unifié par défaut
     db = SessionLocal()
     try:
-        admin_user = db.query(User).filter(User.email == "admin@smartcampus.tn").first()
+        admin_user = db.query(User).filter(User.email == settings.INITIAL_ADMIN_EMAIL.lower()).first()
         if not admin_user:
             admin_user = User(
-                email="admin@smartcampus.tn",
-                hashed_password=get_password_hash("AdminSmartCampus2026!"),
+                email=settings.INITIAL_ADMIN_EMAIL.lower(),
+                hashed_password=get_password_hash(settings.INITIAL_ADMIN_PASSWORD),
                 role="Administrateur",
                 nom="Administrateur",
                 prenom="Plateforme",
@@ -103,7 +139,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
-    expose_headers=["X-Request-Id", "X-Response-Time", "X-Total-Count", "Link", "Retry-After"]
+    expose_headers=["X-Session-Token", "X-Request-Id", "X-Response-Time", "X-Total-Count", "Link", "Retry-After"]
 )
 
 
@@ -119,6 +155,13 @@ async def request_timing_and_id_middleware(request: Request, call_next):
 
     response.headers["X-Request-Id"] = request_id
     response.headers["X-Response-Time"] = f"{duration_ms}ms"
+
+    # En-têtes de sécurité
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    if request.url.path.startswith(f"{settings.API_V1_STR}/auth"):
+        response.headers["Cache-Control"] = "no-store"  # jamais de jeton en cache
     return response
 
 

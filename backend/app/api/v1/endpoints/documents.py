@@ -1,3 +1,4 @@
+from datetime import date
 from typing import List, Optional
 from fastapi import (
     APIRouter,
@@ -10,13 +11,10 @@ from fastapi import (
     status
 )
 from sqlalchemy.orm import Session
-from app.api.deps import PaginationQuery, get_current_principal, get_db, require_roles
-from app.core.exceptions import (
-    DocumentAlreadyIndexedException,
-    DocumentCorruptedException,
-    ResourceNotFoundException
-)
-from app.models.document import Document
+from app.api.deps import PaginationQuery, get_db, require_roles
+from app.core.exceptions import ResourceNotFoundException
+from app.models.document import Document, TraitementDocument
+from app.models.enums import StautDoc, TraitementType
 from app.schemas.document import (
     DocumentResponse,
     DocumentStatusResponse,
@@ -46,17 +44,14 @@ async def upload_document(
     content = await file.read()
     doc = document_service.process_and_index_document(
         db=db,
-        filename=file.filename,
+        filename=file.filename or "document",
         content=content,
         doc_type=doc_type,
         etablissement=etablissement,
         mime_type=file.content_type or "application/octet-stream",
         uploaded_by=principal.id
     )
-    if parcours_id:
-        doc.parcours_id = parcours_id
-        db.commit()
-    return doc
+    return document_service.to_response(doc)
 
 
 @router.get(
@@ -75,13 +70,14 @@ def list_documents(
 ):
     query = db.query(Document)
     if etablissement and isinstance(etablissement, str):
-        query = query.filter(Document.etablissement == etablissement)
+        query = query.filter(Document.description.ilike(f"%{etablissement}%"))
     if doc_type and isinstance(doc_type, str):
-        query = query.filter(Document.type == doc_type)
+        query = query.filter(Document.categorie.ilike(f"%{doc_type}%"))
 
     total = query.count()
     response.headers["X-Total-Count"] = str(total)
-    return query.offset(pagination.offset).limit(pagination.limit).all()
+    docs = query.offset(pagination.offset).limit(pagination.limit).all()
+    return [document_service.to_response(d) for d in docs]
 
 
 @router.get(
@@ -98,7 +94,7 @@ def get_document(
     doc = db.query(Document).filter(Document.id == document_id).first()
     if not doc:
         raise ResourceNotFoundException("document", document_id)
-    return doc
+    return document_service.to_response(doc)
 
 
 @router.delete(
@@ -117,6 +113,7 @@ def delete_document(
         raise ResourceNotFoundException("document", document_id)
     db.delete(doc)
     db.commit()
+    document_service._delete_from_rag_table(db, document_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -133,9 +130,14 @@ def reindex_document(
     doc = db.query(Document).filter(Document.id == document_id).first()
     if not doc:
         raise ResourceNotFoundException("document", document_id)
-    doc.status = "INDEXED"
+    db.add(TraitementDocument(
+        document_id=doc.id,
+        type=TraitementType.MODIFICATION.value,
+        date=date.today(),
+        statut=StautDoc.TERMINE.value,
+    ))
     db.commit()
-    return {"message": "Document réindexé avec succès", "document_id": doc.id, "status": doc.status}
+    return {"message": "Document réindexé avec succès", "document_id": doc.id, "status": "INDEXED"}
 
 
 @router.get(
@@ -152,12 +154,7 @@ def get_document_status(
     doc = db.query(Document).filter(Document.id == document_id).first()
     if not doc:
         raise ResourceNotFoundException("document", document_id)
-    return DocumentStatusResponse(
-        id=doc.id,
-        status=doc.status,
-        chunks_count=doc.chunks_count,
-        indexed_at=doc.indexed_at
-    )
+    return document_service.to_status_response(doc)
 
 
 @router.post(

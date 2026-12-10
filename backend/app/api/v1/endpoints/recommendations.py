@@ -7,6 +7,7 @@ from typing import List
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
 from app.api.deps import get_current_principal, get_db, require_roles
+from app.api.ownership import assert_can_access_candidat
 from app.core.exceptions import ResourceNotFoundException
 from app.models.candidate import CandidateProfile
 from app.models.recommendation import Recommendation
@@ -57,6 +58,7 @@ def get_recommendation_detail(
     rec = db.query(Recommendation).filter(Recommendation.id == recommendation_id).first()
     if not rec:
         raise ResourceNotFoundException("recommandation", recommendation_id)
+    assert_can_access_candidat(db, principal, rec.candidat_id, resource="recommandation", resource_id=recommendation_id)
     return recommendation_service.build_recommendation_response(rec)
 
 
@@ -75,6 +77,7 @@ def adjust_recommendation(
     rec = db.query(Recommendation).filter(Recommendation.id == recommendation_id).first()
     if not rec:
         raise ResourceNotFoundException("recommandation", recommendation_id)
+    assert_can_access_candidat(db, principal, rec.candidat_id, resource="recommandation", resource_id=recommendation_id)
 
     if data.nom is not None:
         rec.nom = data.nom
@@ -103,6 +106,7 @@ def accept_recommendation(
     rec = db.query(Recommendation).filter(Recommendation.id == recommendation_id).first()
     if not rec:
         raise ResourceNotFoundException("recommandation", recommendation_id)
+    assert_can_access_candidat(db, principal, rec.candidat_id, resource="recommandation", resource_id=recommendation_id)
 
     rec.statut = "validée"
     db.commit()
@@ -123,6 +127,7 @@ def reject_recommendation(
     rec = db.query(Recommendation).filter(Recommendation.id == recommendation_id).first()
     if not rec:
         raise ResourceNotFoundException("recommandation", recommendation_id)
+    assert_can_access_candidat(db, principal, rec.candidat_id, resource="recommandation", resource_id=recommendation_id)
 
     rec.statut = "ajustée"
     if data.justification:

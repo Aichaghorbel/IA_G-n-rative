@@ -1,12 +1,25 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import List, Optional
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class CandidateProfileUpdate(BaseModel):
     nom: Optional[str] = Field(None, max_length=100)
     prenom: Optional[str] = Field(None, max_length=100)
     telephone: Optional[str] = None
+    CIN: Optional[str] = Field(None, max_length=50)
+    passport: Optional[str] = Field(None, max_length=50)
+    pays: Optional[str] = Field(None, max_length=100)
+    dateNaissance: Optional[date] = None
+    sexe: Optional[str] = Field(None, max_length=20)
+    adresse: Optional[str] = Field(None, max_length=255)
+    universite: Optional[str] = Field(None, description="IIT ou ISB")
+    dernierDiplomeObtenu: Optional[str] = Field(None, max_length=50)
+    anneeObtention: Optional[str] = Field(None, max_length=20)
+    diplomeSouhaite: Optional[str] = Field(None, max_length=100)
+    niveau: Optional[int] = Field(None, ge=1, le=3)
+    cours: Optional[str] = Field(None, max_length=50)
+    sourceConnaissanceUniversite: Optional[str] = Field(None, max_length=50)
     niveau_etudes: Optional[str] = Field(None, description="lycéen, bac, bac+1, bac+2, bac+3, équivalence")
     etablissement_origine: Optional[str] = Field(None, max_length=200)
     specialites: Optional[List[str]] = Field(default=None, max_length=5)
@@ -18,11 +31,26 @@ class CandidateProfileUpdate(BaseModel):
 
 
 class CandidateProfileResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
-    nom: str
-    prenom: str
-    email: str
+    nom: str = ""
+    prenom: str = ""
+    email: str = ""
     telephone: Optional[str] = None
+    CIN: Optional[str] = None
+    passport: Optional[str] = None
+    pays: Optional[str] = None
+    dateNaissance: Optional[date] = None
+    sexe: Optional[str] = None
+    adresse: Optional[str] = None
+    universite: Optional[str] = None
+    dernierDiplomeObtenu: Optional[str] = None
+    anneeObtention: Optional[str] = None
+    diplomeSouhaite: Optional[str] = None
+    niveau: Optional[int] = None
+    cours: Optional[str] = None
+    sourceConnaissanceUniversite: Optional[str] = None
     niveau_etudes: Optional[str] = None
     etablissement_origine: Optional[str] = None
     specialites: List[str] = []
@@ -31,14 +59,11 @@ class CandidateProfileResponse(BaseModel):
     objectif_professionnel: Optional[str] = None
     contraintes: Optional[str] = None
     etablissement_vise: str = "indifférent"
-    statut_dossier: str
+    statut_dossier: str = "EXPLORATION"
     enseignant_affecte_id: Optional[int] = None
     affectation_statut: Optional[str] = None
-    created_at: datetime
-    updated_at: datetime
-
-    class Config:
-        from_attributes = True
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
 
 
 class CandidateSummaryResponse(BaseModel):

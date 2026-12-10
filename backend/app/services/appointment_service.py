@@ -25,6 +25,11 @@ class AppointmentService:
         if not apt:
             raise ResourceNotFoundException("rendez-vous", appointment_id)
 
+        # Seul l'enseignant en charge de ce rendez-vous (ou un administrateur) peut saisir le résultat
+        if current_teacher.role == "Enseignant" and apt.enseignant_id != current_teacher.id:
+            from app.core.exceptions import CandidateNotAssignedException
+            raise CandidateNotAssignedException(apt.candidat_id)
+
         # Crée ou met à jour l'Entretien associé
         entretien = apt.entretien
         if not entretien:

@@ -1,6 +1,6 @@
 import os
-from typing import Any, List, Union
-from pydantic import AnyHttpUrl, field_validator
+from typing import Any, List, Optional, Union
+from pydantic import AnyHttpUrl, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -61,6 +61,24 @@ class Settings(BaseSettings):
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7         # 7 jours
     VISITOR_SESSION_EXPIRE_DAYS: int = 30      # 30 jours sliding
 
+    # Cookies d'authentification (httpOnly). En production : SECURE=True.
+    COOKIE_SECURE: bool = False
+    COOKIE_SAMESITE: str = "lax"               # lax | strict | none
+
+    # Protection contre la force brute (connexion)
+    LOGIN_MAX_ATTEMPTS: int = 5
+    LOGIN_LOCKOUT_MINUTES: int = 15
+
+    # Vérification d'identité par OTP e-mail
+    OTP_TTL_SECONDS: int = 600                 # 10 minutes
+    OTP_MAX_ATTEMPTS: int = 5
+    OTP_RESEND_COOLDOWN_SECONDS: int = 60
+    VERIFIED_EMAIL_TOKEN_MINUTES: int = 30
+
+    # Compte administrateur initial (créé au démarrage s'il n'existe pas)
+    INITIAL_ADMIN_EMAIL: str = "admin@smartcampus.tn"
+    INITIAL_ADMIN_PASSWORD: str = "AdminSmartCampus2026!"
+
     # ==============================================================================
     # CORS
     # ==============================================================================
@@ -79,12 +97,31 @@ class Settings(BaseSettings):
     # ==============================================================================
     # IA, LLM & Embeddings
     # ==============================================================================
-    LLM_PROVIDER: str = "openai_compatible"
+    LLM_PROVIDER: str = "ollama"
     LLM_API_BASE: str = "http://localhost:11434/v1"
-    LLM_API_KEY: str = "not-needed-for-local"
-    LLM_MODEL: str = "qwen2.5-7b-instruct"
+    LLM_API_KEY: SecretStr = SecretStr("")
+    LLM_MODEL: str = "qwen2.5:7b"
+    LLM_TIMEOUT_SECONDS: float = 30.0
+    LLM_CONNECT_TIMEOUT_SECONDS: float = 5.0
+    LLM_TEMPERATURE: float = 0.3
+    LLM_MAX_TOKENS: int = 700
+    LLM_CONTEXT_WINDOW_MESSAGES: int = 12
+    LLM_STRICT_MODE: bool = False
     WHISPER_MODEL: str = "base"
-    EMBEDDING_MODEL: str = "text-embedding-3-small"
+    EMBEDDING_MODEL: str = "nomic-embed-text"
+    SCRAPER_SERVICE_URL: str = "http://localhost:8001"
+
+    def has_llm_api_key(self) -> bool:
+        """Indique si une clé d'API LLM réelle est configurée sans jamais l'exposer."""
+        val = self.LLM_API_KEY.get_secret_value().strip()
+        return bool(val) and val not in ("not-needed-for-local", "none", "changeme")
+
+    def get_llm_api_key_value(self) -> Optional[str]:
+        """Retourne la clé secrète uniquement pour l'en-tête Authorization sortant."""
+        val = self.LLM_API_KEY.get_secret_value().strip()
+        if not val or val in ("not-needed-for-local", "none"):
+            return None
+        return val
 
     # ==============================================================================
     # Serveur SMTP (Mailpit pour tests locaux)
@@ -95,6 +132,16 @@ class Settings(BaseSettings):
     SMTP_PASSWORD: str = ""
     EMAILS_FROM_EMAIL: str = "contact@smartcampus.tn"
     EMAILS_FROM_NAME: str = "SmartCampus AI"
+    # ==============================================================================
+    # # Sessions visiteurs & mémoire temporaire
+    # ==============================================================================
+
+    SESSION_CONTEXT_MESSAGES: int = 20          
+    SESSION_MAX_STORED_MESSAGES: int = 50       
+    SESSION_MAX_MESSAGE_CHARS: int = 2000
+    SESSION_MAX_USER_MESSAGES: int = 200      
+    SESSION_MESSAGES_PER_MINUTE: int = 20
+    SESSION_CREATE_PER_IP_PER_HOUR: int = 10
 
     @field_validator("DEBUG", mode="before")
     def assemble_debug(cls, v: Any) -> bool:
@@ -131,4 +178,23 @@ class Settings(BaseSettings):
         return json.loads(v)
 
 
+_DEFAULT_SECRET = "smartcampus-super-secret-key-change-me-in-production-2026!"
+
+
+def _check_production_security(cfg: "Settings") -> None:
+    """Refuse de démarrer en production avec des secrets par défaut."""
+    if cfg.ENVIRONMENT.lower() != "production":
+        return
+    problems = []
+    if cfg.SECRET_KEY == _DEFAULT_SECRET or len(cfg.SECRET_KEY) < 32:
+        problems.append("SECRET_KEY doit être unique et ≥ 32 caractères")
+    if cfg.INITIAL_ADMIN_PASSWORD == "AdminSmartCampus2026!":
+        problems.append("INITIAL_ADMIN_PASSWORD ne doit pas rester à sa valeur par défaut")
+    if not cfg.COOKIE_SECURE:
+        problems.append("COOKIE_SECURE doit être True")
+    if problems:
+        raise RuntimeError("Configuration de production non sécurisée : " + " ; ".join(problems))
+
+
 settings = Settings()
+_check_production_security(settings)

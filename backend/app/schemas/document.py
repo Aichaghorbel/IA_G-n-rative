@@ -7,15 +7,15 @@ class DocumentResponse(BaseModel):
     id: int
     filename: str
     type: str
-    etablissement: str
+    etablissement: str = "IIT"
     parcours_id: Optional[int] = None
-    size_bytes: int
-    mime_type: str
-    status: str
-    chunks_count: int
-    hash_content: str
+    size_bytes: int = 0
+    mime_type: str = "application/octet-stream"
+    status: str = "INDEXED"
+    chunks_count: int = 1
+    hash_content: str = ""
     uploaded_by: Optional[int] = None
-    created_at: datetime
+    created_at: Optional[datetime] = None
     indexed_at: Optional[datetime] = None
 
     class Config:
@@ -25,7 +25,7 @@ class DocumentResponse(BaseModel):
 class DocumentStatusResponse(BaseModel):
     id: int
     status: str
-    chunks_count: int
+    chunks_count: int = 1
     indexed_at: Optional[datetime] = None
 
 

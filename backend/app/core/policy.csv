@@ -3,8 +3,22 @@
 
 # --- Visiteur ---
 p, Visiteur, /api/v1/auth/sessions/anonymous, POST
+p, Visiteur, /api/v1/auth/login, POST
+p, Visiteur, /api/v1/auth/refresh, POST
+p, Visiteur, /api/v1/sessions, POST
+p, Visiteur, /api/v1/sessions/me, GET
+p, Visiteur, /api/v1/sessions/me, DELETE
+p, Visiteur, /api/v1/sessions/me/messages, GET
+p, Visiteur, /api/v1/sessions/me/profile, GET
+p, Visiteur, /api/v1/sessions/me/profile, PATCH
+p, Visiteur, /api/v1/documents/rag/search, POST
+p, Visiteur, /api/v1/llm/chat, POST
+p, Visiteur, /api/v1/llm/health, GET
+p, Visiteur, /api/v1/formations, GET
+p, Visiteur, /api/v1/formations/*, GET
 p, Visiteur, /api/v1/auth/otp/request, POST
 p, Visiteur, /api/v1/auth/otp/verify, POST
+p, Visiteur, /api/v1/auth/register, POST
 p, Visiteur, /api/v1/conversations, POST
 p, Visiteur, /api/v1/conversations, GET
 p, Visiteur, /api/v1/conversations/*, GET
@@ -24,7 +38,10 @@ p, Visiteur, /api/v1/qcm/*, GET
 p, Visiteur, /api/v1/qcm/*/answers, POST
 
 # --- Candidat hérite de Visiteur et a ses propres routes ---
-p, Candidat, /api/v1/me, GET
+p, Candidat, /api/v1/auth/me, GET
+p, Candidat, /api/v1/auth/change-password, POST
+p, Candidat, /api/v1/auth/session-link/proposal, GET
+p, Candidat, /api/v1/auth/session-link, POST
 p, Candidat, /api/v1/candidates/me, GET
 p, Candidat, /api/v1/candidates/me/profile, PATCH
 p, Candidat, /api/v1/candidates/*/assignment, GET
@@ -43,7 +60,9 @@ p, Candidat, /api/v1/auth/refresh, POST
 p, Candidat, /api/v1/auth/logout, POST
 
 # --- Enseignant ---
-p, Enseignant, /api/v1/me, GET
+p, Enseignant, /api/v1/auth/me, GET
+p, Enseignant, /api/v1/auth/change-password, POST
+p, Enseignant, /api/v1/auth/convert, POST
 p, Enseignant, /api/v1/candidates, GET
 p, Enseignant, /api/v1/candidates/*, GET
 p, Enseignant, /api/v1/candidates/*/summary, GET

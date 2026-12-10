@@ -5,21 +5,27 @@ Strictement conformes au diagramme de classes UML.
 Preinscription: candidat_id, formation_id, dateCreation, statut
 """
 from datetime import date
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Request, Response, status
 from sqlalchemy.orm import Session
-from app.api.deps import get_current_principal, get_db, require_roles
+from app.api.deps import VisitorSession, get_db, require_roles
+from app.api.ownership import assert_can_access_candidat, get_candidat_of, get_visiteur_for
+from app.core.config import settings
 from app.core.exceptions import (
+    InsufficientRoleException,
     MissingRGPDConsentException,
-    ResourceNotFoundException
+    ResourceNotFoundException,
 )
+from app.core.rbac import Role
 from app.models.candidate import Candidat
+from app.models.formation import Formation
 from app.models.qcm import Preinscription
 from app.schemas.preregistration import (
     DecisionRequest,
     PreRegistrationCreate,
     PreRegistrationResponse,
-    PreRegistrationUpdate
+    PreRegistrationUpdate,
 )
+from app.services.session_service import session_service
 
 router = APIRouter()
 
@@ -33,6 +39,8 @@ router = APIRouter()
 )
 def create_preregistration(
     data: PreRegistrationCreate,
+    request: Request,
+    response: Response,
     principal=Depends(require_roles("Visiteur", "Candidat")),
     db: Session = Depends(get_db)
 ):
@@ -40,10 +48,34 @@ def create_preregistration(
     if not data.consent_rgpd:
         raise MissingRGPDConsentException()
 
-    # Trouve le candidat associé au compte connecté
-    candidat = db.query(Candidat).filter(Candidat.user_id == principal.id).first()
-    if not candidat:
-        raise ResourceNotFoundException("candidat", principal.id)
+    formation = db.query(Formation).filter(Formation.id == data.formation_id).first()
+    if not formation:
+        raise ResourceNotFoundException("formation", data.formation_id)
+
+    role = Role.normalize(principal.role)
+    if role == Role.VISITEUR:
+        if isinstance(principal, VisitorSession) and principal.is_ephemeral:
+            ip = request.client.host if request.client else None
+            session, token = session_service.create_session(db, ip)
+            response.headers["X-Session-Token"] = token
+            response.set_cookie(
+                "session_token", token,
+                max_age=settings.VISITOR_SESSION_EXPIRE_DAYS * 86400,
+                httponly=True, samesite=settings.COOKIE_SAMESITE, secure=settings.COOKIE_SECURE,
+            )
+            principal = VisitorSession(session_id=str(session.id))
+        visiteur = get_visiteur_for(db, principal, create=True)
+        candidat = db.query(Candidat).filter(Candidat.visiteur_id == visiteur.id).first()
+        if not candidat:
+            candidat = Candidat(visiteur_id=visiteur.id)
+            db.add(candidat)
+            db.flush()
+    else:
+        candidat = get_candidat_of(db, principal)
+        if not candidat:
+            candidat = Candidat(user_id=principal.id)
+            db.add(candidat)
+            db.flush()
 
     # Crée la Préinscription conforme au diagramme
     prereg = Preinscription(
@@ -72,6 +104,7 @@ def get_preregistration(
     prereg = db.query(Preinscription).filter(Preinscription.id == prereg_id).first()
     if not prereg:
         raise ResourceNotFoundException("préinscription", prereg_id)
+    assert_can_access_candidat(db, principal, prereg.candidat_id, resource="préinscription", resource_id=prereg_id)
     return prereg
 
 
@@ -90,11 +123,16 @@ def update_preregistration(
     prereg = db.query(Preinscription).filter(Preinscription.id == prereg_id).first()
     if not prereg:
         raise ResourceNotFoundException("préinscription", prereg_id)
+    assert_can_access_candidat(db, principal, prereg.candidat_id, resource="préinscription", resource_id=prereg_id)
 
-    if data.formation_id is not None:
-        prereg.formation_id = data.formation_id
     if data.statut is not None:
-        prereg.statut = data.statut
+        # La décision (accepté / refusé) appartient au personnel : voir POST /{id}/decision
+        raise InsufficientRoleException("Le statut d'une préinscription ne peut être modifié que par le personnel")
+    if data.formation_id is not None:
+        formation = db.query(Formation).filter(Formation.id == data.formation_id).first()
+        if not formation:
+            raise ResourceNotFoundException("formation", data.formation_id)
+        prereg.formation_id = data.formation_id
 
     db.commit()
     db.refresh(prereg)
@@ -116,6 +154,7 @@ def decide_preregistration(
     prereg = db.query(Preinscription).filter(Preinscription.id == prereg_id).first()
     if not prereg:
         raise ResourceNotFoundException("préinscription", prereg_id)
+    assert_can_access_candidat(db, principal, prereg.candidat_id, resource="préinscription", resource_id=prereg_id)
 
     prereg.statut = data.statut
     if data.nouvelle_formation_id:

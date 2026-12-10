@@ -2,8 +2,10 @@ from datetime import datetime, timedelta, timezone
 from typing import List, Optional
 from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.orm import Session
-from app.api.deps import PaginationQuery, get_current_principal, get_db, require_roles
+from app.api.ownership import assert_can_access_candidat
+from app.api.deps import PaginationQuery, get_db, require_roles
 from app.core.exceptions import ResourceNotFoundException
+from app.core.rbac import Role
 from app.models.appointment import Appointment, Entretien
 from app.models.candidate import CandidateProfile
 from app.models.user import User
@@ -60,7 +62,7 @@ def get_appointment_slots(
 )
 def create_appointment(
     data: AppointmentCreate,
-    principal=Depends(require_roles("Candidat", "Enseignant")),
+    principal=Depends(require_roles("Candidat")),
     db: Session = Depends(get_db)
 ):
     # Résolution du candidat à partir du compte connecté
@@ -112,7 +114,7 @@ def list_appointments(
     db: Session = Depends(get_db)
 ):
     query = db.query(Appointment)
-    if principal.type_user == "Enseignant":
+    if Role.normalize(principal.role) == Role.ENSEIGNANT:
         # L'enseignant ne voit que ses propres rendez-vous
         query = query.filter(Appointment.enseignant_id == principal.id)
 
@@ -136,6 +138,13 @@ def update_appointment(
     apt = db.query(Appointment).filter(Appointment.id == appointment_id).first()
     if not apt:
         raise ResourceNotFoundException("rendez-vous", appointment_id)
+
+    # Propriétaire (candidat) ou enseignant en charge uniquement
+    if Role.normalize(principal.role) == Role.ENSEIGNANT:
+        if apt.enseignant_id != principal.id:
+            raise ResourceNotFoundException("rendez-vous", appointment_id)
+    else:
+        assert_can_access_candidat(db, principal, apt.candidat_id, resource="rendez-vous", resource_id=appointment_id)
 
     if data.date_proposee:
         apt.dateHeure = data.date_proposee
