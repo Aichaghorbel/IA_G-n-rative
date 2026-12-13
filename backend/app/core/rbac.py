@@ -25,9 +25,28 @@ class Role:
             return cls.CANDIDAT
         if r in ("e", "enseignant"):
             return cls.ENSEIGNANT
-        if r in ("a", "administrateur", "admin"):
+        if r in ("a", "administrateur", "admin", "responsable"):
             return cls.ADMINISTRATEUR
         return role.capitalize()
+
+
+# Capacités fonctionnelles exposées au front (/auth/me) pour adapter l'interface.
+ROLE_PERMISSIONS = {
+    Role.VISITEUR: ["chat", "formations:read", "preregistration:create", "qcm:take"],
+    Role.CANDIDAT: [
+        "chat", "formations:read", "profile:read", "profile:write", "qcm:take", "qcm:result",
+        "recommendations:read", "appointments:book", "notifications:read",
+    ],
+    Role.ENSEIGNANT: [
+        "candidates:read_assigned", "preregistrations:decide", "appointments:manage",
+        "recommendations:review", "qcm:result", "notifications:read", "stats:qcm",
+    ],
+    Role.ADMINISTRATEUR: ["*"],
+}
+
+
+def permissions_for(role: str) -> list:
+    return list(ROLE_PERMISSIONS.get(Role.normalize(role), []))
 
 
 class RBACEnforcer:

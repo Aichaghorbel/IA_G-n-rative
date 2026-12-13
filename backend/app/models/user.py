@@ -12,7 +12,8 @@ Principes appliqués :
     * Data Mapper via SQLAlchemy ORM.
 """
 
-from sqlalchemy import Column, Integer, String
+from sqlalchemy import Boolean, Column, DateTime, Integer, String, case, func
+from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import relationship
 from app.core.database import Base
 
@@ -63,27 +64,45 @@ class User(Base):
     def hashed_password(self, val: str):
         self.motDePasse = val
 
-    @property
-    def is_active(self) -> bool:
-        return True
+    # --- Sécurité des comptes -------------------------------------------------
+    is_active = Column(Boolean, nullable=False, default=True, server_default="true")
+    # Incrémenté à chaque changement de mot de passe / désactivation / déconnexion globale :
+    # tous les jetons émis avant (claim "tv") deviennent invalides.
+    token_version = Column(Integer, nullable=False, default=0, server_default="0")
+    failed_login_attempts = Column(Integer, nullable=False, default=0, server_default="0")
+    locked_until = Column(DateTime, nullable=True)
+    must_change_password = Column(Boolean, nullable=False, default=False, server_default="false")
+    last_login_at = Column(DateTime, nullable=True)
 
-    @property
+    @hybrid_property
     def role(self) -> str:
-        if self.type_user == "Responsable":
+        t = (self.type_user or "").strip().lower()
+        if t in ("responsable", "administrateur", "admin", "a"):
             return "Administrateur"
-        elif self.type_user == "Enseignant":
+        elif t in ("enseignant", "e"):
             return "Enseignant"
-        elif self.type_user == "Candidat":
+        elif t in ("candidat", "c"):
             return "Candidat"
         return "Visiteur"
 
+    @role.expression
+    def role(cls):  # utilisable dans les requêtes : User.role == "Enseignant"
+        lowered = func.lower(func.trim(cls.type_user))
+        return case(
+            (lowered.in_(("responsable", "administrateur", "admin", "a")), "Administrateur"),
+            (lowered.in_(("enseignant", "e")), "Enseignant"),
+            (lowered.in_(("candidat", "c")), "Candidat"),
+            else_="Visiteur",
+        )
+
     @role.setter
     def role(self, val: str):
-        if val in ["Administrateur", "admin", "A"]:
+        v = (val or "").strip().lower()
+        if v in ("administrateur", "admin", "a", "responsable"):
             self.type_user = "Responsable"
-        elif val in ["Enseignant", "enseignant", "E"]:
+        elif v in ("enseignant", "e"):
             self.type_user = "Enseignant"
-        elif val in ["Candidat", "candidat", "C"]:
+        elif v in ("candidat", "c"):
             self.type_user = "Candidat"
         else:
             self.type_user = "Utilisateur"

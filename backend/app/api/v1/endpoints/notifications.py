@@ -29,7 +29,7 @@ def get_my_notifications(
     query = db.query(Notification).filter(Notification.user_id == principal.id)
     total = query.count()
     response.headers["X-Total-Count"] = str(total)
-    return query.order_by(Notification.created_at.desc()).offset(pagination.offset).limit(pagination.limit).all()
+    return query.order_by(Notification.id.desc()).offset(pagination.offset).limit(pagination.limit).all()
 
 
 @router.patch(
@@ -42,7 +42,9 @@ def mark_notification_read(
     principal=Depends(require_roles("Candidat", "Enseignant", "Administrateur")),
     db: Session = Depends(get_db)
 ):
-    notif = db.query(Notification).filter(Notification.id == notification_id).first()
+    notif = db.query(Notification).filter(
+        Notification.id == notification_id, Notification.user_id == principal.id
+    ).first()
     if not notif:
         raise ResourceNotFoundException("notification", notification_id)
     notif.is_read = True

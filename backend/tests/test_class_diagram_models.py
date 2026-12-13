@@ -235,7 +235,7 @@ def test_rendezvous_and_entretien(db: Session):
     assert hasattr(rdv, "statut")
     assert hasattr(rdv, "salleOuLien")
     assert rdv.candidat is not None
-    assert rdv.responsable is not None or rdv.enseignant is not None
+    assert rdv.enseignant is not None
 
     if rdv.entretien:
         entretien = rdv.entretien

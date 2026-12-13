@@ -11,7 +11,7 @@ class MessageSource(BaseModel):
 
 
 class MessageCreate(BaseModel):
-    message: str = Field(..., max_length=5000, description="Message du candidat en français, tunisien ou Arabizi")
+    message: str = Field(..., min_length=1, max_length=2000, description="Message du candidat en français, tunisien ou Arabizi")
 
 
 class MessageItem(BaseModel):
@@ -47,6 +47,7 @@ class ConversationResponse(BaseModel):
     messages: List[MessageItem] = []
     memory_summary: Dict[str, Any] = {}
     created_at: datetime
+    titre: Optional[str] = None
 
     class Config:
         from_attributes = True

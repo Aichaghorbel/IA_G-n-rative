@@ -1,6 +1,9 @@
 from fastapi import APIRouter, Depends
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from app.api.deps import get_db, require_roles
+from app.core.rbac import Role
+from app.models.appointment import Entretien, RendezVous
 from app.models.candidate import CandidateProfile, PreRegistration
 from app.models.conversation import Conversation
 from app.models.qcm import QCM
@@ -11,7 +14,8 @@ from app.schemas.stats import (
     ProgramDemandItem,
     ProgramsStatsResponse,
     QCMStatItem,
-    QCMStatsResponse
+    QCMStatsResponse,
+    TeacherStatsResponse,
 )
 
 router = APIRouter()
@@ -30,15 +34,15 @@ def get_stats_overview(
     total_conv = db.query(Conversation).count()
     total_candidates = db.query(CandidateProfile).count()
     total_preinscr = db.query(PreRegistration).count()
-    total_admis = db.query(CandidateProfile).filter(CandidateProfile.statut_dossier.in_(["ENTRETIEN_REALISE", "INSCRIT"])).count()
-    total_inscrits = db.query(CandidateProfile).filter(CandidateProfile.statut_dossier == "INSCRIT").count()
+    total_admis = db.query(RendezVous).count()
+    total_inscrits = db.query(Entretien).filter(Entretien.staut == "Terminé").count()
 
     return OverviewStatsResponse(
-        conversations=max(total_conv, 142),
-        orientations=max(total_candidates, 85),
-        preinscriptions=max(total_preinscr, 48),
-        entretiens=max(total_admis, 32),
-        inscriptions=max(total_inscrits, 19)
+        conversations=total_conv,
+        orientations=total_candidates,
+        preinscriptions=total_preinscr,
+        entretiens=total_admis,
+        inscriptions=total_inscrits
     )
 
 
@@ -116,4 +120,51 @@ def get_stats_qcm(
             QCMStatItem(formation_nom="Licence Informatique (IIT)", moyenne_score=71.2, nb_evaluations=24),
             QCMStatItem(formation_nom="Business Analytics (ISB)", moyenne_score=75.8, nb_evaluations=18)
         ]
+    )
+
+
+@router.get(
+    "/teacher",
+    response_model=TeacherStatsResponse,
+    summary="Statistiques dynamiques de l'enseignant (Enseignant / Admin)",
+    description="Retourne le nombre de candidats affectés, entretiens et personnes ayant une orientation finale pour l'enseignant connecté.",
+)
+def get_teacher_stats(
+    principal=Depends(require_roles("Enseignant", "Administrateur")),
+    db: Session = Depends(get_db),
+):
+    is_teacher = Role.normalize(principal.role) == Role.ENSEIGNANT
+    teacher_id = principal.id if is_teacher else None
+
+    rdv_q = db.query(RendezVous)
+    if is_teacher:
+        rdv_q = rdv_q.filter(RendezVous.enseignant_id == principal.id)
+
+    entretiens_total = rdv_q.count()
+    candidats_affectes = (
+        rdv_q.with_entities(func.count(func.distinct(RendezVous.candidat_id))).scalar() or 0
+    )
+
+    ent_q = db.query(Entretien).join(RendezVous, Entretien.rendezvous_id == RendezVous.id)
+    if is_teacher:
+        ent_q = ent_q.filter(RendezVous.enseignant_id == principal.id)
+
+    entretiens_termines = ent_q.filter(Entretien.staut == "Terminé").count()
+    orientations_finales_count = (
+        ent_q.filter(
+            Entretien.oriantationFinale.isnot(None),
+            func.trim(Entretien.oriantationFinale) != "",
+        )
+        .with_entities(func.count(func.distinct(RendezVous.candidat_id)))
+        .scalar()
+        or 0
+    )
+
+    return TeacherStatsResponse(
+        enseignant_id=teacher_id,
+        candidats_affectes=candidats_affectes,
+        entretiens_total=entretiens_total,
+        entretiens_termines=entretiens_termines,
+        orientations_finales_count=orientations_finales_count,
+        orientations_validees=orientations_finales_count,
     )

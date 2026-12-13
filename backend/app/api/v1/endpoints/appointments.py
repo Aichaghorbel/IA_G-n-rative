@@ -2,20 +2,25 @@ from datetime import datetime, timedelta, timezone
 from typing import List, Optional
 from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.orm import Session
-from app.api.deps import PaginationQuery, get_current_principal, get_db, require_roles
-from app.core.exceptions import ResourceNotFoundException
+from app.api.ownership import assert_can_access_candidat
+from app.api.deps import PaginationQuery, get_db, require_roles
+from app.core.exceptions import AppException, ResourceNotFoundException
+from app.core.rbac import Role
 from app.models.appointment import Appointment, Entretien
 from app.models.candidate import CandidateProfile
+from app.models.qcm import Preinscription, QCM
 from app.models.user import User
 from app.schemas.appointment import (
     AppointmentCreate,
     AppointmentOutcomeRequest,
+    AppointmentRespondRequest,
     AppointmentResponse,
     AppointmentSlotResponse,
     AppointmentUpdate
 )
 from app.services.appointment_service import appointment_service
 from app.services.candidate_service import candidate_service
+from app.services.notification_service import notification_service
 
 router = APIRouter()
 
@@ -60,26 +65,69 @@ def get_appointment_slots(
 )
 def create_appointment(
     data: AppointmentCreate,
-    principal=Depends(require_roles("Candidat", "Enseignant")),
+    principal=Depends(require_roles("Candidat", "Enseignant", "Administrateur")),
     db: Session = Depends(get_db)
 ):
-    # Résolution du candidat à partir du compte connecté
-    profile = db.query(CandidateProfile).filter(CandidateProfile.user_id == principal.id).first()
-    candidat_id = profile.id if profile else None
-    if not candidat_id:
-        raise ResourceNotFoundException("profil candidat", principal.id)
+    role = Role.normalize(principal.role)
+    if role in (Role.ENSEIGNANT, Role.ADMINISTRATEUR):
+        if not data.candidat_id:
+            raise ResourceNotFoundException("profil candidat", 0)
+        profile = db.query(CandidateProfile).filter(CandidateProfile.id == data.candidat_id).first()
+        if not profile:
+            raise ResourceNotFoundException("profil candidat", data.candidat_id)
+        candidat_id = profile.id
+        enseignant_id = principal.id if role == Role.ENSEIGNANT else None
+    else:
+        # Résolution du candidat à partir du compte connecté
+        profile = db.query(CandidateProfile).filter(CandidateProfile.user_id == principal.id).first()
+        candidat_id = profile.id if profile else None
+        if not candidat_id:
+            raise ResourceNotFoundException("profil candidat", principal.id)
+        enseignant_id = None
+
+    # Règle métier : seuls les candidats ayant déjà passé le QCM peuvent obtenir un entretien
+    has_passed_qcm = (
+        db.query(QCM.id)
+        .join(Preinscription, QCM.preinscription_id == Preinscription.id)
+        .filter(Preinscription.candidat_id == candidat_id, QCM.score.isnot(None))
+        .first()
+    )
+    if not has_passed_qcm:
+        raise AppException(
+            status_code=409,
+            code="QCM_REQUIRED",
+            message="Le candidat doit d'abord passer le QCM avant de pouvoir planifier un entretien.",
+            details={"candidat_id": candidat_id},
+        )
 
     # Crée un RendezVous selon le diagramme de classes
     apt = Appointment(
         candidat_id=candidat_id,
-        enseignant_id=None,  # Sera affecté par le Responsable
+        enseignant_id=enseignant_id,
         dateHeure=data.date_proposee,
-        statut="confirmé",
+        statut="Planifié" if role in (Role.ENSEIGNANT, Role.ADMINISTRATEUR) else "confirmé",
         salleOuLien=data.lieu or "en ligne"
     )
     db.add(apt)
     db.commit()
     db.refresh(apt)
+
+    # Notifier le candidat lorsqu'un enseignant ou admin planifie un entretien
+    if role in (Role.ENSEIGNANT, Role.ADMINISTRATEUR) and profile and profile.user_id:
+        try:
+            dt_str = apt.dateHeure.strftime("%d/%m/%Y à %H:%M") if apt.dateHeure else "date à confirmer"
+            teacher_name = f"{principal.prenom} {principal.nom}".strip() or principal.email
+            notification_service.create_notification(
+                db=db,
+                title="Nouvel entretien d'orientation planifié",
+                message=f"Entretien fixé le {dt_str} ({apt.salleOuLien}) avec {teacher_name}. Veuillez confirmer votre présence ou demander un report.",
+                notif_type="Entretien",
+                user_id=profile.user_id,
+            )
+        except Exception:
+            pass
+        db.refresh(apt)
+
     return apt
 
 
@@ -112,13 +160,13 @@ def list_appointments(
     db: Session = Depends(get_db)
 ):
     query = db.query(Appointment)
-    if principal.type_user == "Enseignant":
+    if Role.normalize(principal.role) == Role.ENSEIGNANT:
         # L'enseignant ne voit que ses propres rendez-vous
         query = query.filter(Appointment.enseignant_id == principal.id)
 
     total = query.count()
     response.headers["X-Total-Count"] = str(total)
-    return query.offset(pagination.offset).limit(pagination.limit).all()
+    return query.order_by(Appointment.dateHeure.desc(), Appointment.id.desc()).offset(pagination.offset).limit(pagination.limit).all()
 
 
 @router.patch(
@@ -136,6 +184,13 @@ def update_appointment(
     apt = db.query(Appointment).filter(Appointment.id == appointment_id).first()
     if not apt:
         raise ResourceNotFoundException("rendez-vous", appointment_id)
+
+    # Propriétaire (candidat) ou enseignant en charge uniquement
+    if Role.normalize(principal.role) == Role.ENSEIGNANT:
+        if apt.enseignant_id != principal.id:
+            raise ResourceNotFoundException("rendez-vous", appointment_id)
+    else:
+        assert_can_access_candidat(db, principal, apt.candidat_id, resource="rendez-vous", resource_id=appointment_id)
 
     if data.date_proposee:
         apt.dateHeure = data.date_proposee
@@ -168,3 +223,54 @@ def record_outcome(
         observations=data.observations,
         current_teacher=principal
     )
+
+
+@router.post(
+    "/{appointment_id}/respond",
+    response_model=AppointmentResponse,
+    summary="Confirmer ou demander le report d'un entretien (Candidat)",
+    description="Permet au candidat de confirmer sa présence ou de demander un report, et notifie l'enseignant."
+)
+def respond_to_appointment(
+    appointment_id: int,
+    data: AppointmentRespondRequest,
+    principal=Depends(require_roles("Candidat")),
+    db: Session = Depends(get_db)
+):
+    apt = db.query(Appointment).filter(Appointment.id == appointment_id).first()
+    if not apt:
+        raise ResourceNotFoundException("rendez-vous", appointment_id)
+
+    assert_can_access_candidat(db, principal, apt.candidat_id, resource="rendez-vous", resource_id=appointment_id)
+
+    action = (data.action or "").strip().lower()
+    dt_str = apt.dateHeure.strftime("%d/%m/%Y à %H:%M") if apt.dateHeure else ""
+    cand_name = f"{principal.prenom} {principal.nom}".strip() or principal.email
+
+    if action == "confirm":
+        apt.statut = "confirmé"
+        notif_title = "Entretien confirmé par le candidat"
+        notif_msg = f"{cand_name} a confirmé sa présence à l'entretien du {dt_str}."
+    else:
+        apt.statut = "reporté"
+        notif_title = "Demande de report d'entretien"
+        parts = [f"{cand_name} demande de reporter l'entretien du {dt_str}."]
+        if data.proposed_date:
+            parts.append(f"Date souhaitée : {data.proposed_date}.")
+        if data.motif:
+            parts.append(f"Motif : {data.motif}")
+        notif_msg = " ".join(parts)
+
+    db.commit()
+    db.refresh(apt)
+
+    if apt.enseignant_id:
+        notification_service.create_notification(
+            db=db,
+            title=notif_title,
+            message=notif_msg,
+            notif_type="Entretien",
+            user_id=apt.enseignant_id,
+        )
+
+    return apt

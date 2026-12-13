@@ -111,7 +111,8 @@ def seed_database():
                 duree=5,
                 debouches="Architecte Logiciel, Ingénieur IA / Data, Lead Tech, Chef de projet",
                 conditionsAdmission="Bac Scientifique ou admission sur titre après Licence/Prépa",
-                prerequis="Mathématiques, Algorithmique, Notions de programmation"
+                prerequis="Mathématiques, Algorithmique, Notions de programmation",
+                contact="admission.iit@smartcampus.tn"
             )
             db.add(f_gl)
             db.flush()
@@ -150,7 +151,8 @@ def seed_database():
                 duree=3,
                 debouches="Data Analyst Business, Consultant BI, Responsable CRM",
                 conditionsAdmission="Baccalauréat Economie & Gestion, Mathématiques ou Sciences",
-                prerequis="Bases en mathématiques et statistiques"
+                prerequis="Bases en mathématiques et statistiques",
+                contact="admission.isb@smartcampus.tn"
             )
             db.add(f_ba)
             db.flush()
@@ -336,6 +338,7 @@ def seed_database():
                 nom="Brochure Officielle IIT",
                 description="Guide des formations et cursus de l'IIT 2026-2027",
                 categorie=CategorieDoc.GUIDE.value,
+                statut_publication="publie",
                 responsable_id=resp.id
             )
             db.add(doc)
@@ -345,6 +348,7 @@ def seed_database():
                 document_id=doc.id,
                 nomFichier="iit_brochure_2026_2027.pdf",
                 cheminFichier="/storage/docs/iit_brochure_2026_2027.pdf",
+                version="1.0",
                 taille=2048.5,
                 dateAjout=date.today()
             )

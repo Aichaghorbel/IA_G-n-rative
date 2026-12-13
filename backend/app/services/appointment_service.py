@@ -25,18 +25,24 @@ class AppointmentService:
         if not apt:
             raise ResourceNotFoundException("rendez-vous", appointment_id)
 
+        # Seul l'enseignant en charge de ce rendez-vous (ou un administrateur) peut saisir le résultat
+        if current_teacher.role == "Enseignant" and apt.enseignant_id != current_teacher.id:
+            from app.core.exceptions import CandidateNotAssignedException
+            raise CandidateNotAssignedException(apt.candidat_id)
+
+        avis = "Favorable" if decision_finale.lower() in ("admis", "favorable") else "Défavorable"
         # Crée ou met à jour l'Entretien associé
         entretien = apt.entretien
         if not entretien:
             entretien = Entretien(
                 rendezvous_id=apt.id,
-                avisEnseignant="Favorable" if decision_finale.lower() == "admis" else "Défavorable",
+                avisEnseignant=avis,
                 notes=observations,
                 staut="Terminé"
             )
             db.add(entretien)
         else:
-            entretien.avisEnseignant = "Favorable" if decision_finale.lower() == "admis" else "Défavorable"
+            entretien.avisEnseignant = avis
             entretien.notes = observations
             entretien.staut = "Terminé"
 

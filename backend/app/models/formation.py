@@ -11,7 +11,7 @@ Principes appliqués :
     * Many-to-Many Association Table (`formation_candidat`).
 """
 
-from sqlalchemy import Column, Integer, String, Float, Table, ForeignKey
+from sqlalchemy import Column, Integer, String, Float, Table, ForeignKey, Date
 from sqlalchemy.orm import relationship
 from app.core.database import Base
 
@@ -60,6 +60,10 @@ class Formation(Base):
     debouches = Column(String(1000), nullable=True)
     conditionsAdmission = Column(String(1000), nullable=True)
     prerequis = Column(String(1000), nullable=True)
+    contact = Column(String(255), nullable=True)
+
+    # Statut de publication (Gouvernance)
+    statut_publication = Column(String(50), default="publie", nullable=False)
 
     # 1 Formation posséder 1..* Tarif
     tarifs = relationship("Tarif", back_populates="formation", cascade="all, delete-orphan")
@@ -75,6 +79,8 @@ class Formation(Base):
 
     # 1 Formation -> Preinscription
     preinscriptions = relationship("Preinscription", back_populates="formation")
+    # 1 Formation -> 0..* Document
+    documents = relationship("Document", back_populates="formation")
     # NOTE : recommandations supprimé — absent du diagramme de classes
 
 
@@ -100,7 +106,8 @@ class Tarif(Base):
     Annee = Column("Annee", String(50), nullable=False)
     devise = Column(String(10), nullable=False)        # Devise: DT, €
 
-    formation_id = Column(Integer, ForeignKey("formations.id"), nullable=False, index=True)
+    formation_id = Column(Integer, ForeignKey("formations.id"), nullable=True, index=True)
+    specialite_id = Column(Integer, ForeignKey("specialites.id", ondelete="CASCADE"), nullable=True, index=True)
 
     @property
     def annee(self) -> str:
@@ -112,6 +119,8 @@ class Tarif(Base):
 
     # 1 Formation posséder 1..* Tarif
     formation = relationship("Formation", back_populates="tarifs")
+    # 1 Specialite posséder 0..* Tarif
+    specialite = relationship("Specialite", back_populates="tarifs")
 
 
 class Equivalence(Base):
@@ -158,12 +167,14 @@ class Specialite(Base):
     id = Column(Integer, primary_key=True, index=True)
     nom = Column(String(100), nullable=False)
     description = Column(String(1000), nullable=True)
+    contact = Column(String(255), nullable=True)
 
     formation_id = Column(Integer, ForeignKey("formations.id"), nullable=False, index=True)
 
     # Relations ORM
     formation = relationship("Formation", back_populates="specialites")
     programmes = relationship("ProgrammeEtude", back_populates="specialite", cascade="all, delete-orphan")
+    tarifs = relationship("Tarif", back_populates="specialite", cascade="all, delete-orphan")
 
 
 class ProgrammeEtude(Base):

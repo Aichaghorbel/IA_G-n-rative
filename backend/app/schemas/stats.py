@@ -1,4 +1,4 @@
-from typing import Dict, List
+from typing import Dict, List, Optional
 from pydantic import BaseModel
 
 
@@ -42,3 +42,12 @@ class QCMStatItem(BaseModel):
 
 class QCMStatsResponse(BaseModel):
     statistiques: List[QCMStatItem]
+
+
+class TeacherStatsResponse(BaseModel):
+    enseignant_id: Optional[int] = None
+    candidats_affectes: int
+    entretiens_total: int
+    entretiens_termines: int
+    orientations_finales_count: int
+    orientations_validees: int

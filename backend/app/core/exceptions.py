@@ -55,6 +55,68 @@ class InvalidCredentialsException(AppException):
         super().__init__(status_code=401, code="AUTH_INVALID_CREDENTIALS", message=message, details={"field": field})
 
 
+class AccountLockedException(AppException):
+    def __init__(self, retry_after: int):
+        super().__init__(
+            status_code=423,
+            code="AUTH_005",
+            message=f"Compte temporairement verrouillé suite à trop de tentatives. Réessayez dans {max(1, retry_after // 60)} min.",
+            details={"retry_after_seconds": retry_after},
+            headers={"Retry-After": str(retry_after)},
+        )
+
+class EmailAlreadyExistsException(AppException):
+    def __init__(self, email: str):
+        super().__init__(status_code=409, code="AUTH_006", message="Un compte existe déjà avec cet e-mail", details={"field": "email"})
+
+class OTPInvalidException(AppException):
+    def __init__(self, message: str = "Code OTP invalide ou expiré"):
+        super().__init__(status_code=400, code="AUTH_007", message=message, details={"field": "otp_code"})
+
+class OTPTooManyAttemptsException(AppException):
+    def __init__(self, retry_after: int = 60):
+        super().__init__(
+            status_code=429, code="AUTH_008",
+            message="Trop de tentatives OTP. Demandez un nouveau code.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
+class WeakPasswordException(AppException):
+    def __init__(self, missing: list):
+        super().__init__(
+            status_code=422, code="AUTH_009",
+            message="Mot de passe trop faible : il doit contenir " + ", ".join(missing),
+            details={"field": "password", "missing": missing},
+        )
+
+
+# ==============================================================================
+# Exceptions : liaison session visiteur -> profil candidat (SA-29)
+# ==============================================================================
+class SessionLinkConsentRequiredException(AppException):
+    def __init__(self):
+        super().__init__(
+            status_code=422, code="SESSION_LINK_001",
+            message="Votre accord explicite est requis pour associer la conversation à votre profil",
+            details={"field": "consent"},
+        )
+
+class SessionAlreadyLinkedException(AppException):
+    def __init__(self):
+        super().__init__(
+            status_code=409, code="SESSION_LINK_002",
+            message="Cette session visiteur est déjà associée à un autre profil candidat",
+        )
+
+class SessionOwnershipException(AppException):
+    def __init__(self):
+        super().__init__(
+            status_code=403, code="SESSION_LINK_003",
+            message="Cette session ne correspond pas au jeton de session fourni",
+            details={"field": "session_id"},
+        )
+
+
 # ==============================================================================
 # Exceptions Candidats & Dossiers
 # ==============================================================================
@@ -98,12 +160,24 @@ class NoDocumentFoundException(AppException):
         )
 
 class LLMOverloadedException(AppException):
-    def __init__(self, message: str = "Le modèle de langage est actuellement saturé. Veuillez réessayer dans 1 minute."):
+    def __init__(self, message: str = "Le modèle de langage est actuellement saturé ou indisponible. Veuillez réessayer dans quelques instants."):
         super().__init__(status_code=503, code="LLM_001", message=message)
 
 class LLMTimeoutException(AppException):
-    def __init__(self, message: str = "Le modèle de langage a dépassé le délai de réponse (> 30s)"):
+    def __init__(self, message: str = "Le modèle de langage a dépassé le délai de réponse autorisé."):
         super().__init__(status_code=504, code="LLM_002", message=message)
+
+class LLMUnavailableException(AppException):
+    def __init__(self, message: str = "Impossible de joindre le service LLM pour le moment."):
+        super().__init__(status_code=503, code="LLM_003", message=message)
+
+class LLMAuthException(AppException):
+    def __init__(self, message: str = "Échec d'authentification auprès du fournisseur LLM."):
+        super().__init__(status_code=502, code="LLM_004", message=message)
+
+class LLMInvalidResponseException(AppException):
+    def __init__(self, message: str = "Le modèle de langage a retourné une réponse vide ou invalide."):
+        super().__init__(status_code=502, code="LLM_005", message=message)
 
 class UnsupportedAudioFormatException(AppException):
     def __init__(self, received_format: str):

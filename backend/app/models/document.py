@@ -13,6 +13,7 @@ Principes appliqués :
 from sqlalchemy import Column, Integer, String, Float, Date, ForeignKey
 from sqlalchemy.orm import relationship
 from app.core.database import Base
+from app.models.enums import StatutPublication
 
 
 class Document(Base):
@@ -36,15 +37,31 @@ class Document(Base):
     nom = Column(String(255), nullable=False)
     description = Column(String(1000), nullable=True)
     categorie = Column(String(50), nullable=False)  # CategorieDoc: Guide, Formation
+    statut_publication = Column(
+        String(50),
+        nullable=False,
+        default=StatutPublication.BROUILLON.value,
+        index=True,
+    )
 
     responsable_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
+    formation_id = Column(Integer, ForeignKey("formations.id", ondelete="SET NULL"), nullable=True, index=True)
 
     # Relations ORM
     responsable = relationship("Responsable", back_populates="documents")
+    formation = relationship("Formation", back_populates="documents")
     versions = relationship("VersionDocument", back_populates="document", cascade="all, delete-orphan")
     traitements = relationship("TraitementDocument", back_populates="document", cascade="all, delete-orphan")
 
     # Propriétés de compatibilité ascendante
+    @property
+    def titre(self) -> str:
+        return self.nom
+
+    @titre.setter
+    def titre(self, value: str) -> None:
+        self.nom = value
+
     @property
     def filename(self) -> str:
         return self.nom
@@ -73,10 +90,13 @@ class VersionDocument(Base):
     id = Column(Integer, primary_key=True, index=True)
     nomFichier = Column(String(255), nullable=False)
     cheminFichier = Column(String(500), nullable=False)
+    version = Column(String(50), nullable=False, default="1.0")
+    hash_sha256 = Column(String(64), nullable=True, index=True)
+    mime_type = Column(String(150), nullable=True, default="application/octet-stream")
     taille = Column(Float, nullable=False, default=0.0)
     dateAjout = Column(Date, nullable=True)
 
-    document_id = Column(Integer, ForeignKey("documents.id"), nullable=False, index=True)
+    document_id = Column(Integer, ForeignKey("documents.id", ondelete="CASCADE"), nullable=False, index=True)
 
     # Relation ORM
     document = relationship("Document", back_populates="versions")

@@ -39,6 +39,7 @@ from app.models.recommendation import Recommandation, Recommendation
 from app.models.conversation import Conversation, Message, Reponse, ReponseGeneree
 from app.models.appointment import RendezVous, Appointment, Entretien, Notification
 from app.models.document import Document, VersionDocument, TraitementDocument
+from app.models.revoked_token import RevokedToken
 
 __all__ = [
     "Base",
