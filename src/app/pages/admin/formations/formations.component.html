@@ -1,0 +1,867 @@
+<div class="space-y-6 font-sans">
+  <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+    <h1 class="text-2xl font-bold text-slate-900">Liste des formations</h1>
+  </div>
+
+  <!-- Filters & Search -->
+  <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-col sm:flex-row gap-3">
+    <div class="relative flex-1">
+      <lucide-icon name="search"
+        class="w-5 h-5 absolute left-2 top-1/2 transform -translate-y-1/2 text-slate-400"></lucide-icon>
+      <input type="text" placeholder="Rechercher une formation (nom, université, débouchés...)"
+        [ngModel]="searchQuery()" (ngModelChange)="searchQuery.set($event); currentPage.set(1)"
+        [style.paddingLeft]="'3rem'"
+        class="w-full pr-4 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-1 focus:ring-[#1d4b99] focus:border-[#1d4b99] outline-none" />
+    </div>
+
+    <div class="flex gap-2">
+      <div class="relative">
+        <button (click)="toggleFilter()"
+          class="flex items-center space-x-2 px-4 py-2 border border-slate-300 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors">
+          <lucide-icon name="filter" class="w-4 h-4"></lucide-icon>
+          <span>Filtrer</span>
+          <lucide-icon name="chevron-down" class="w-4 h-4"></lucide-icon>
+        </button>
+
+        <div *ngIf="isFilterOpen()"
+          class="absolute right-0 top-full mt-2 w-64 bg-white rounded-xl shadow-lg border border-slate-200 p-4 z-50 space-y-4">
+          <div>
+            <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1.5">Université</label>
+            <select [ngModel]="universiteFilter()" (ngModelChange)="universiteFilter.set($event); currentPage.set(1)"
+              class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-[#1d4b99] outline-none">
+              <option value="">Toutes</option>
+              <option *ngFor="let uni of universites" [value]="uni">{{ uni }}</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1.5">Durée</label>
+            <select [ngModel]="dureeFilter()" (ngModelChange)="dureeFilter.set($event); currentPage.set(1)"
+              class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-[#1d4b99] outline-none">
+              <option value="">Toutes</option>
+              <option *ngFor="let d of durees" [value]="d">{{ d }} ans</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1.5">Statut</label>
+            <select [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event); currentPage.set(1)"
+              class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-[#1d4b99] outline-none">
+              <option value="">Tous</option>
+              <option *ngFor="let st of statuses" [value]="st.value">{{ st.label }}</option>
+            </select>
+          </div>
+          <button (click)="clearFilters()"
+            class="w-full px-3 py-2 text-sm text-slate-600 hover:text-slate-900 border-t border-slate-100 pt-3">
+            Réinitialiser
+          </button>
+        </div>
+        <div *ngIf="isFilterOpen()" (click)="toggleFilter()" class="fixed inset-0 z-40 bg-transparent"></div>
+      </div>
+
+      <button (click)="openAddModal()"
+        class="flex items-center space-x-2 bg-[#1d4b99] text-white px-4 py-2 rounded-lg font-bold hover:bg-[#153c80] transition-colors shadow-sm">
+        <lucide-icon name="plus" class="w-4 h-4"></lucide-icon>
+        <span>Ajouter</span>
+      </button>
+    </div>
+  </div>
+
+  <div *ngIf="errorMessage()"
+    class="bg-amber-50 border border-amber-200 text-amber-800 px-4 py-3 rounded-xl text-sm flex items-center justify-between gap-3">
+    <span>{{ errorMessage() }}</span>
+    <button (click)="loadFormations()"
+      class="px-3 py-1 bg-amber-100 hover:bg-amber-200 text-amber-900 rounded-lg font-semibold text-xs shrink-0">
+      Réessayer
+    </button>
+  </div>
+
+  <!-- Table -->
+  <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm text-left">
+        <thead class="text-xs text-slate-500 uppercase bg-slate-50 border-b border-slate-200">
+          <tr>
+            <th class="px-6 py-4 font-medium">Formation</th>
+            <th class="px-6 py-4 font-medium">Université</th>
+            <th class="px-6 py-4 font-medium">Durée</th>
+            <th class="px-6 py-4 font-medium">Spécialités</th>
+            <th class="px-6 py-4 font-medium">Statut</th>
+            <th class="px-6 py-4 font-medium text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          <tr *ngFor="let f of paginatedFormations()" class="hover:bg-slate-50 transition-colors">
+            <td class="px-6 py-4">
+              <div class="flex items-center space-x-3">
+                <div class="p-2 bg-teal-50 text-[#1d4b99] rounded-lg shrink-0">
+                  <lucide-icon name="graduation-cap" class="w-4 h-4"></lucide-icon>
+                </div>
+                <div class="min-w-0">
+                  <p class="font-medium text-slate-900">{{ f.nom }}</p>
+
+                </div>
+              </div>
+            </td>
+            <td class="px-6 py-4">
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold border" [ngClass]="f.universite === 'IIT'
+                  ? 'border-blue-200 bg-blue-50 text-[#1d4b99]'
+                  : 'border-indigo-200 bg-indigo-50 text-indigo-700'">
+                {{ f.universite }}
+              </span>
+            </td>
+            <td class="px-6 py-4 text-slate-700 font-medium">
+              {{ f.duree }} {{ f.duree > 1 ? 'ans' : 'an' }}
+            </td>
+            <td class="px-6 py-4">
+              <span
+                class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200">
+                {{ f.specialites.length || 0 }} {{ (f.specialites.length || 0) > 1 ? 'spécialités' : 'spécialité' }}
+              </span>
+            </td>
+            <td class="px-6 py-4">
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold" [ngClass]="{
+                  'bg-emerald-50 text-emerald-700 border border-emerald-200': f.statut_publication === 'publie',
+                  'bg-amber-50 text-amber-700 border border-amber-200': f.statut_publication === 'brouillon',
+                  'bg-slate-100 text-slate-600 border border-slate-200': f.statut_publication === 'archive'
+                }">
+                {{ getStatusLabel(f.statut_publication) }}
+              </span>
+            </td>
+            <td class="px-6 py-4 text-right">
+              <div class="flex justify-end space-x-1">
+                <button (click)="openViewModal(f)" title="Voir les détails"
+                  class="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors">
+                  <lucide-icon name="eye" class="w-4 h-4"></lucide-icon>
+                </button>
+                <button (click)="openEditModal(f)" title="Modifier"
+                  class="p-1.5 text-slate-500 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors">
+                  <lucide-icon name="edit" class="w-4 h-4"></lucide-icon>
+                </button>
+                <button (click)="openDeleteModal(f)" title="Supprimer"
+                  class="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors">
+                  <lucide-icon name="trash-2" class="w-4 h-4"></lucide-icon>
+                </button>
+              </div>
+            </td>
+          </tr>
+          <tr *ngIf="isLoading()">
+            <td colspan="6" class="px-6 py-8 text-center text-slate-500">
+              Chargement des formations...
+            </td>
+          </tr>
+          <tr *ngIf="!isLoading() && paginatedFormations().length === 0">
+            <td colspan="6" class="px-6 py-8 text-center text-slate-500">
+              Aucune formation trouvée.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Pagination -->
+    <div *ngIf="filteredCount() > 0"
+      class="px-6 py-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+      <p class="text-xs text-slate-500">
+        Affichage de <span class="font-bold text-slate-800">{{ startIndex() + 1 }}</span> à <span
+          class="font-bold text-slate-800">{{ endIndex() }}</span> sur <span class="font-bold text-slate-800">{{
+          filteredCount() }}</span> formations
+      </p>
+      <div class="flex items-center space-x-1">
+        <button (click)="prevPage()" [disabled]="currentPage() === 1"
+          class="p-2 border border-slate-300 rounded-lg text-slate-600 hover:bg-white disabled:opacity-40 disabled:pointer-events-none transition-colors">
+          <lucide-icon name="chevron-left" class="w-4 h-4"></lucide-icon>
+        </button>
+        <div class="flex items-center space-x-1">
+          <button *ngFor="let p of [].constructor(totalPages()); let i = index" (click)="goToPage(i + 1)"
+            [class.bg-[#1d4b99]]="currentPage() === i + 1" [class.text-white]="currentPage() === i + 1"
+            [class.border-[#1d4b99]]="currentPage() === i + 1" [class.text-slate-600]="currentPage() !== i + 1"
+            class="w-8 h-8 rounded-lg text-xs font-bold border border-slate-300 hover:bg-white hover:text-[#1d4b99] transition-colors flex items-center justify-center">
+            {{ i + 1 }}
+          </button>
+        </div>
+        <button (click)="nextPage()" [disabled]="currentPage() === totalPages()"
+          class="p-2 border border-slate-300 rounded-lg text-slate-600 hover:bg-white disabled:opacity-40 disabled:pointer-events-none transition-colors">
+          <lucide-icon name="chevron-right" class="w-4 h-4"></lucide-icon>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Add / Edit Formation Modal -->
+<div *ngIf="isModalOpen()" [@fadeIn]
+  class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+  <div [@modalSlide]
+    class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl overflow-hidden flex flex-col max-h-[90vh]">
+    <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
+      <h2 class="text-lg font-bold text-slate-800">
+        {{ editingFormation() ? 'Modifier la formation' : 'Ajouter une formation' }}
+      </h2>
+      <button (click)="closeModal()" class="p-1 text-slate-400 hover:text-slate-600 rounded-lg transition-colors">
+        <lucide-icon name="x" class="w-5 h-5"></lucide-icon>
+      </button>
+    </div>
+
+    <!-- Stepper Header -->
+    <div class="px-6 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
+      <button type="button" (click)="goToStep(1)"
+        class="flex items-center space-x-2 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors"
+        [ngClass]="currentStep() === 1 ? 'bg-[#1d4b99] text-white shadow-sm' : 'text-slate-600 hover:bg-white'">
+        <span class="w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-bold"
+          [ngClass]="currentStep() === 1 ? 'bg-white text-[#1d4b99]' : 'bg-slate-200 text-slate-700'">1</span>
+        <span>Informations *</span>
+      </button>
+
+      <div class="h-px flex-1 bg-slate-200"></div>
+
+      <button type="button" (click)="goToStep(2)"
+        class="flex items-center space-x-2 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors"
+        [ngClass]="currentStep() === 2 ? 'bg-[#1d4b99] text-white shadow-sm' : 'text-slate-600 hover:bg-white'">
+        <span class="w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-bold"
+          [ngClass]="currentStep() === 2 ? 'bg-white text-[#1d4b99]' : 'bg-slate-200 text-slate-700'">2</span>
+        <span>Spécialités &amp; Tarifs *</span>
+      </button>
+
+      <div class="h-px flex-1 bg-slate-200"></div>
+
+      <button type="button" (click)="goToStep(3)"
+        class="flex items-center space-x-2 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors"
+        [ngClass]="currentStep() === 3 ? 'bg-[#1d4b99] text-white shadow-sm' : 'text-slate-600 hover:bg-white'">
+        <span class="w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-bold"
+          [ngClass]="currentStep() === 3 ? 'bg-white text-[#1d4b99]' : 'bg-slate-200 text-slate-700'">3</span>
+        <span>Programmes &amp; Matières </span>
+      </button>
+    </div>
+
+    <div class="p-6 space-y-4 overflow-y-auto">
+      <div *ngIf="formError()"
+        class="bg-red-50 border border-red-200 text-red-700 px-3 py-2 rounded-lg text-xs font-medium">
+        {{ formError() }}
+      </div>
+
+      <!-- STEP 1: Informations générales -->
+      <div *ngIf="currentStep() === 1" class="space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Nom de la formation *</label>
+          <input type="text" [(ngModel)]="formData.nom" placeholder="Ex: Cycle Ingénieur en Génie Logiciel"
+            class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-[#1d4b99] outline-none" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Université *</label>
+            <select [(ngModel)]="formData.universite"
+              class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-[#1d4b99] outline-none">
+              <option *ngFor="let uni of universites" [value]="uni">{{ uni }}</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Durée (ans) *</label>
+            <input type="number" min="1" max="7" [(ngModel)]="formData.duree"
+              class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-[#1d4b99] outline-none" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Statut *</label>
+            <select [(ngModel)]="formData.statut_publication"
+              class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-[#1d4b99] outline-none">
+              <option *ngFor="let st of statuses" [value]="st.value">{{ st.label }}</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Description *</label>
+          <textarea rows="3" [(ngModel)]="formData.description"
+            placeholder="Présentation générale de la formation (min. 10 caractères)..."
+            class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-[#1d4b99] outline-none"></textarea>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Objectif</label>
+          <textarea rows="2" [(ngModel)]="formData.objectif" placeholder="Objectif pédagogique de la formation..."
+            class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-[#1d4b99] outline-none"></textarea>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Conditions d'admission</label>
+            <textarea rows="2" [(ngModel)]="formData.conditionsAdmission"
+              placeholder="Ex: Baccalauréat scientifique ou équivalent..."
+              class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-[#1d4b99] outline-none"></textarea>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Prérequis</label>
+            <textarea rows="2" [(ngModel)]="formData.prerequis" placeholder="Ex: Mathématiques, Algorithmique..."
+              class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-[#1d4b99] outline-none"></textarea>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Débouchés professionnels</label>
+          <input type="text" [(ngModel)]="formData.debouches"
+            placeholder="Ex: Architecte Logiciel, Ingénieur IA, Chef de projet"
+            class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-[#1d4b99] outline-none" />
+        </div>
+      </div>
+
+      <!-- STEP 2: Spécialités, Contact & Tarifs (Obligatoire) -->
+      <div *ngIf="currentStep() === 2" class="space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-sm font-bold text-slate-800">Spécialités, Contact &amp; Tarifs *</h3>
+            <p class="text-xs text-slate-500">Chaque spécialité doit avoir au moins un tarif obligatoire.</p>
+          </div>
+          <button type="button" (click)="addSpecialite()"
+            class="flex items-center space-x-1.5 px-3 py-1.5 bg-blue-50 text-[#1d4b99] hover:bg-blue-100 rounded-lg text-xs font-bold transition-colors">
+            <lucide-icon name="plus" class="w-3.5 h-3.5"></lucide-icon>
+            <span>Ajouter une spécialité</span>
+          </button>
+        </div>
+
+        <div class="space-y-4">
+          <div *ngFor="let sp of specialitesForm; let sIdx = index"
+            class="p-4 rounded-xl border border-slate-200 bg-slate-50/70 space-y-4">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-[#1d4b99] uppercase">Spécialité #{{ sIdx + 1 }}</span>
+              <button *ngIf="specialitesForm.length > 1" type="button" (click)="removeSpecialite(sIdx)"
+                class="p-1 text-red-500 hover:bg-red-50 rounded-lg transition-colors" title="Supprimer la spécialité">
+                <lucide-icon name="trash-2" class="w-4 h-4"></lucide-icon>
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Nom de la spécialité *</label>
+                <input type="text" [(ngModel)]="sp.nom" placeholder="Ex: Génie Logiciel & Cloud"
+                  class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-[#1d4b99] outline-none" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Contact de la
+                  spécialité</label>
+                <input type="text" [(ngModel)]="sp.contact" placeholder="Ex: gl@iit.tn / +216 74 000 000"
+                  class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-[#1d4b99] outline-none" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Description</label>
+              <input type="text" [(ngModel)]="sp.description" placeholder="Description courte de la spécialité..."
+                class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-[#1d4b99] outline-none" />
+            </div>
+
+            <!-- Tarifs de la spécialité -->
+            <div class="pl-4 border-l-2 border-[#1d4b99]/30 space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-slate-700">Tarifs de cette spécialité *</span>
+                <button type="button" (click)="addTarif(sIdx)"
+                  class="flex items-center space-x-1 px-2.5 py-1 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg text-[11px] font-bold text-slate-700 transition-colors">
+                  <lucide-icon name="plus" class="w-3 h-3"></lucide-icon>
+                  <span>Ajouter un tarif</span>
+                </button>
+              </div>
+
+              <div *ngFor="let t of sp.tarifs; let tIdx = index"
+                class="p-3 rounded-lg border border-slate-200 bg-white space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-[11px] font-bold text-slate-500 uppercase">Tarif #{{ tIdx + 1 }}</span>
+                  <button *ngIf="sp.tarifs.length > 1" type="button" (click)="removeTarif(sIdx, tIdx)"
+                    class="p-1 text-red-500 hover:bg-red-50 rounded-lg transition-colors" title="Supprimer ce tarif">
+                    <lucide-icon name="trash-2" class="w-3.5 h-3.5"></lucide-icon>
+                  </button>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                  <div>
+                    <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Type *</label>
+                    <select [(ngModel)]="t.type"
+                      class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs bg-white focus:ring-2 focus:ring-[#1d4b99] outline-none">
+                      <option *ngFor="let tt of tarifTypes" [value]="tt.value">{{ tt.label }}</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Montant (9 mois) *</label>
+                    <input type="number" min="0" step="any" [(ngModel)]="t.montant_9mois" placeholder="Ex: 6500"
+                      class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs bg-white focus:ring-2 focus:ring-[#1d4b99] outline-none" />
+                  </div>
+                  <div>
+                    <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Devise *</label>
+                    <select [(ngModel)]="t.devise"
+                      class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs bg-white focus:ring-2 focus:ring-[#1d4b99] outline-none">
+                      <option *ngFor="let dev of devises" [value]="dev">{{ dev }}</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Année *</label>
+                    <input type="text" [(ngModel)]="t.Annee" placeholder="2026-2027"
+                      class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs bg-white focus:ring-2 focus:ring-[#1d4b99] outline-none" />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- STEP 3: Programmes d'étude & Matières (Optionnel) -->
+      <div *ngIf="currentStep() === 3" class="space-y-4">
+        <div>
+          <h3 class="text-sm font-bold text-slate-800">Programmes d'étude &amp; Matières</h3>
+          <p class="text-xs text-slate-500">Cette étape est optionnelle. Vous pouvez ajouter des programmes et matières
+            par spécialité ou enregistrer directement.</p>
+        </div>
+
+        <div class="space-y-4">
+          <div *ngFor="let sp of specialitesForm; let sIdx = index"
+            class="p-4 rounded-xl border border-slate-200 bg-slate-50/70 space-y-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <span class="text-xs font-bold text-[#1d4b99] uppercase">{{ sp.nom || 'Spécialité #' + (sIdx + 1)
+                  }}</span>
+                <span *ngIf="sp.contact" class="ml-2 text-xs text-slate-500">· {{ sp.contact }}</span>
+              </div>
+              <button type="button" (click)="addProgramme(sIdx)"
+                class="flex items-center space-x-1 px-2.5 py-1 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg text-[11px] font-bold text-slate-700 transition-colors">
+                <lucide-icon name="plus" class="w-3 h-3"></lucide-icon>
+                <span>Ajouter un programme</span>
+              </button>
+            </div>
+
+            <div *ngIf="sp.programmes.length === 0"
+              class="p-3 rounded-lg border border-dashed border-slate-300 bg-white text-center text-xs text-slate-400">
+              Aucun programme ajouté pour cette spécialité.
+            </div>
+
+            <div *ngFor="let prog of sp.programmes; let pIdx = index"
+              class="p-3 rounded-lg border border-slate-200 bg-white space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-bold text-slate-600 uppercase">Programme #{{ pIdx + 1 }}</span>
+                <button type="button" (click)="removeProgramme(sIdx, pIdx)"
+                  class="p-1 text-red-500 hover:bg-red-50 rounded-lg transition-colors" title="Supprimer le programme">
+                  <lucide-icon name="trash-2" class="w-3.5 h-3.5"></lucide-icon>
+                </button>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div class="sm:col-span-2">
+                  <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Nom du programme *</label>
+                  <input type="text" [(ngModel)]="prog.nom" placeholder="Ex: Tronc Commun S1"
+                    class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-[#1d4b99] outline-none" />
+                </div>
+                <div>
+                  <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Semestre</label>
+                  <input type="number" min="1" max="10" [(ngModel)]="prog.semestre"
+                    class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-[#1d4b99] outline-none" />
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Description</label>
+                <input type="text" [(ngModel)]="prog.description" placeholder="Description du programme..."
+                  class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-[#1d4b99] outline-none" />
+              </div>
+
+              <!-- Matières -->
+              <div class="pl-3 border-l-2 border-slate-200 space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-[11px] font-bold text-slate-600">Matières</span>
+                  <button type="button" (click)="addMatiere(sIdx, pIdx)"
+                    class="flex items-center space-x-1 px-2 py-0.5 bg-slate-100 hover:bg-slate-200 rounded text-[11px] font-bold text-slate-700 transition-colors">
+                    <lucide-icon name="plus" class="w-3 h-3"></lucide-icon>
+                    <span>Ajouter une matière</span>
+                  </button>
+                </div>
+
+                <div *ngFor="let mat of prog.matieres; let mIdx = index"
+                  class="p-2.5 rounded-lg bg-slate-50 border border-slate-200 space-y-2">
+                  <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+                    <div class="sm:col-span-5">
+                      <label class="block text-[10px] font-bold text-slate-500 uppercase mb-0.5">Matière *</label>
+                      <input type="text" [(ngModel)]="mat.nom" placeholder="Ex: Algorithmique"
+                        class="w-full px-2 py-1 border border-slate-300 rounded text-xs bg-white outline-none" />
+                    </div>
+                    <div class="sm:col-span-3">
+                      <label class="block text-[10px] font-bold text-slate-500 uppercase mb-0.5">Coeff.</label>
+                      <input type="number" min="1" [(ngModel)]="mat.coefficient"
+                        class="w-full px-2 py-1 border border-slate-300 rounded text-xs bg-white outline-none" />
+                    </div>
+                    <div class="sm:col-span-3">
+                      <label class="block text-[10px] font-bold text-slate-500 uppercase mb-0.5">Heures</label>
+                      <input type="number" min="1" [(ngModel)]="mat.volumeHoraire"
+                        class="w-full px-2 py-1 border border-slate-300 rounded text-xs bg-white outline-none" />
+                    </div>
+                    <div class="sm:col-span-1 flex justify-end">
+                      <button type="button" (click)="removeMatiere(sIdx, pIdx, mIdx)"
+                        class="p-1 text-red-500 hover:bg-red-100 rounded transition-colors" title="Supprimer">
+                        <lucide-icon name="trash-2" class="w-3.5 h-3.5"></lucide-icon>
+                      </button>
+                    </div>
+                  </div>
+                  <div>
+                    <label class="block text-[10px] font-bold text-slate-500 uppercase mb-0.5">Description de la
+                      matière</label>
+                    <input type="text" [(ngModel)]="mat.description" placeholder="Contenu ou objectifs de la matière..."
+                      class="w-full px-2 py-1 border border-slate-300 rounded text-xs bg-white outline-none" />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-between shrink-0">
+      <div>
+        <button *ngIf="currentStep() > 1" type="button" (click)="prevStep()"
+          class="flex items-center space-x-1 px-4 py-2 border border-slate-300 rounded-lg text-sm font-medium text-slate-700 hover:bg-white transition-colors">
+          <lucide-icon name="chevron-left" class="w-4 h-4"></lucide-icon>
+          <span>Précédent</span>
+        </button>
+      </div>
+
+      <div class="flex items-center space-x-3">
+        <button type="button" (click)="closeModal()"
+          class="px-4 py-2 border border-slate-300 rounded-lg text-sm font-medium text-slate-700 hover:bg-white transition-colors">
+          Annuler
+        </button>
+
+        <button *ngIf="currentStep() < 3" type="button" (click)="nextStep()"
+          class="flex items-center space-x-1 px-4 py-2 bg-[#1d4b99] text-white rounded-lg text-sm font-bold hover:bg-[#153c80] transition-colors shadow-sm">
+          <span>Suivant</span>
+          <lucide-icon name="chevron-right" class="w-4 h-4"></lucide-icon>
+        </button>
+
+        <button *ngIf="currentStep() === 3" type="button" (click)="saveFormation()" [disabled]="isSaving()"
+          class="px-4 py-2 bg-[#1d4b99] text-white rounded-lg text-sm font-bold hover:bg-[#153c80] transition-colors shadow-sm disabled:opacity-50">
+          {{ isSaving() ? 'Enregistrement...' : (editingFormation() ? 'Enregistrer' : 'Ajouter la formation') }}
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- View Formation Detail Modal -->
+<div *ngIf="viewingFormation() as vf" [@fadeIn]
+  class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+  <div [@modalSlide]
+    class="bg-white rounded-2xl shadow-2xl w-full max-w-4xl overflow-hidden flex flex-col max-h-[90vh]">
+
+    <!-- Hero Header -->
+    <div class="bg-gradient-to-r from-[#1d4b99] to-[#153c80] px-6 py-5 text-white shrink-0">
+      <div class="flex items-start justify-between gap-4">
+        <div class="flex items-start space-x-3.5 min-w-0">
+          <div class="p-2.5 bg-white/15 backdrop-blur-sm rounded-xl border border-white/20 shrink-0 mt-0.5">
+            <lucide-icon name="graduation-cap" class="w-6 h-6 text-white"></lucide-icon>
+          </div>
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2 mb-1.5">
+              <span class="px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-white text-[#1d4b99]">
+                {{ vf.universite }}
+              </span>
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold border" [ngClass]="{
+                  'bg-emerald-400/20 text-emerald-100 border-emerald-300/40': vf.statut_publication === 'publie',
+                  'bg-amber-400/20 text-amber-100 border-amber-300/40': vf.statut_publication === 'brouillon',
+                  'bg-white/15 text-slate-100 border-white/25': vf.statut_publication === 'archive'
+                }">
+                {{ getStatusLabel(vf.statut_publication) }}
+              </span>
+            </div>
+            <h2 class="text-xl font-bold leading-snug text-white">{{ vf.nom }}</h2>
+          </div>
+        </div>
+        <button (click)="closeViewModal()" title="Fermer"
+          class="p-1.5 text-white/80 hover:text-white hover:bg-white/15 rounded-lg transition-colors shrink-0">
+          <lucide-icon name="x" class="w-5 h-5"></lucide-icon>
+        </button>
+      </div>
+
+      <!-- Quick KPI Strip -->
+      <div class="grid grid-cols-3 gap-3 mt-4 pt-4 border-t border-white/15">
+        <div class="bg-white/10 rounded-xl px-3.5 py-2.5 flex items-center space-x-2.5">
+          <lucide-icon name="clock" class="w-4 h-4 text-blue-200 shrink-0"></lucide-icon>
+          <div>
+            <p class="text-[10px] uppercase tracking-wider text-blue-200 font-semibold">Durée</p>
+            <p class="text-sm font-bold text-white">{{ vf.duree }} {{ vf.duree > 1 ? 'ans' : 'an' }}</p>
+          </div>
+        </div>
+        <div class="bg-white/10 rounded-xl px-3.5 py-2.5 flex items-center space-x-2.5">
+          <lucide-icon name="layers" class="w-4 h-4 text-blue-200 shrink-0"></lucide-icon>
+          <div>
+            <p class="text-[10px] uppercase tracking-wider text-blue-200 font-semibold">Spécialités</p>
+            <p class="text-sm font-bold text-white">{{ vf.specialites.length || 0 }}</p>
+          </div>
+        </div>
+        <div class="bg-white/10 rounded-xl px-3.5 py-2.5 flex items-center space-x-2.5 min-w-0">
+          <lucide-icon name="book-open" class="w-4 h-4 text-blue-200 shrink-0"></lucide-icon>
+          <div class="min-w-0">
+            <p class="text-[10px] uppercase tracking-wider text-blue-200 font-semibold">Prérequis</p>
+            <p class="text-sm font-bold text-white truncate" [title]="vf.prerequis || 'Non défini'">
+              {{ vf.prerequis || 'Non défini' }}
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="px-6 bg-slate-50 border-b border-slate-200 flex items-center space-x-1 shrink-0">
+      <button type="button" (click)="viewTab.set('apercu')"
+        class="px-4 py-3 text-xs font-bold border-b-2 transition-colors flex items-center space-x-1.5" [ngClass]="viewTab() === 'apercu'
+          ? 'border-[#1d4b99] text-[#1d4b99]'
+          : 'border-transparent text-slate-500 hover:text-slate-800'">
+        <lucide-icon name="info" class="w-3.5 h-3.5"></lucide-icon>
+        <span>Aperçu &amp; Admission</span>
+      </button>
+
+      <button type="button" (click)="viewTab.set('specialites')"
+        class="px-4 py-3 text-xs font-bold border-b-2 transition-colors flex items-center space-x-1.5" [ngClass]="viewTab() === 'specialites'
+          ? 'border-[#1d4b99] text-[#1d4b99]'
+          : 'border-transparent text-slate-500 hover:text-slate-800'">
+        <lucide-icon name="layers" class="w-3.5 h-3.5"></lucide-icon>
+        <span>Spécialités, Tarifs &amp; Programmes</span>
+        <span class="ml-1 px-1.5 py-0.5 rounded-full text-[10px] bg-slate-200 text-slate-700">
+          {{ vf.specialites.length || 0 }}
+        </span>
+      </button>
+
+      <button *ngIf="vf.equivalences.length" type="button" (click)="viewTab.set('equivalences')"
+        class="px-4 py-3 text-xs font-bold border-b-2 transition-colors flex items-center space-x-1.5" [ngClass]="viewTab() === 'equivalences'
+          ? 'border-[#1d4b99] text-[#1d4b99]'
+          : 'border-transparent text-slate-500 hover:text-slate-800'">
+        <lucide-icon name="check-circle" class="w-3.5 h-3.5"></lucide-icon>
+        <span>Équivalences</span>
+        <span class="ml-1 px-1.5 py-0.5 rounded-full text-[10px] bg-slate-200 text-slate-700">
+          {{ vf.equivalences.length }}
+        </span>
+      </button>
+    </div>
+
+    <!-- Modal Body -->
+    <div class="p-6 overflow-y-auto text-sm bg-slate-50/40 flex-1">
+
+      <!-- TAB 1: Aperçu & Admission -->
+      <div *ngIf="viewTab() === 'apercu'" class="space-y-4">
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-2">
+          <div class="flex items-center space-x-2 text-[#1d4b99]">
+            <lucide-icon name="info" class="w-4 h-4"></lucide-icon>
+            <h3 class="text-xs font-bold uppercase tracking-wide">Présentation générale</h3>
+          </div>
+          <p class="text-slate-700 leading-relaxed">{{ vf.description }}</p>
+        </div>
+
+        <div *ngIf="vf.objectif" class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-2">
+          <div class="flex items-center space-x-2 text-[#1d4b99]">
+            <lucide-icon name="compass" class="w-4 h-4"></lucide-icon>
+            <h3 class="text-xs font-bold uppercase tracking-wide">Objectif pédagogique</h3>
+          </div>
+          <p class="text-slate-700 leading-relaxed">{{ vf.objectif }}</p>
+        </div>
+
+        <div *ngIf="vf.conditionsAdmission || vf.debouches" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div *ngIf="vf.conditionsAdmission"
+            class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-2">
+            <div class="flex items-center space-x-2 text-emerald-700">
+              <lucide-icon name="check-circle" class="w-4 h-4"></lucide-icon>
+              <h3 class="text-xs font-bold uppercase tracking-wide">Conditions d'admission</h3>
+            </div>
+            <p class="text-slate-700 leading-relaxed">{{ vf.conditionsAdmission }}</p>
+          </div>
+          <div *ngIf="vf.debouches" class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-2.5">
+            <div class="flex items-center space-x-2 text-[#1d4b99]">
+              <lucide-icon name="star" class="w-4 h-4"></lucide-icon>
+              <h3 class="text-xs font-bold uppercase tracking-wide">Débouchés professionnels</h3>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <span *ngFor="let deb of getDebouchesList(vf.debouches)"
+                class="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-blue-50 text-[#1d4b99] border border-blue-100">
+                {{ deb }}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tarifs généraux (non rattachés à une spécialité) -->
+        <div *ngIf="getFormationOnlyTarifs(vf).length"
+          class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-3">
+          <div class="flex items-center space-x-2 text-[#1d4b99]">
+            <lucide-icon name="coins" class="w-4 h-4"></lucide-icon>
+            <h3 class="text-xs font-bold uppercase tracking-wide">Tarifs généraux de la formation</h3>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div *ngFor="let t of getFormationOnlyTarifs(vf)"
+              class="p-3 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-between">
+              <div>
+                <p class="font-semibold text-slate-800 text-xs">{{ getTarifTypeLabel(t.type) }}</p>
+                <p class="text-[11px] text-slate-500">Année : {{ t.Annee || t.annee || '—' }}</p>
+              </div>
+              <span class="font-mono font-bold text-base text-[#1d4b99]">{{ t.montant_9mois }} {{ t.devise }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: Spécialités, Contact, Tarifs & Programmes -->
+      <div *ngIf="viewTab() === 'specialites'" class="space-y-4">
+        <div *ngIf="!vf.specialites.length"
+          class="bg-white p-8 rounded-xl border border-dashed border-slate-300 text-center text-slate-500 text-xs">
+          Aucune spécialité enregistrée pour cette formation.
+        </div>
+
+        <div *ngFor="let sp of vf.specialites; let sIdx = index"
+          class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <!-- Specialty Header -->
+          <div
+            class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center space-x-2.5">
+              <span
+                class="w-6 h-6 rounded-lg bg-[#1d4b99] text-white text-xs font-bold flex items-center justify-center">
+                {{ sIdx + 1 }}
+              </span>
+              <div>
+                <h4 class="font-bold text-slate-900">{{ sp.nom }}</h4>
+                <p *ngIf="sp.description" class="text-xs text-slate-500">{{ sp.description }}</p>
+              </div>
+            </div>
+            <span *ngIf="sp.contact"
+              class="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-blue-50 text-[#1d4b99] border border-blue-200">
+              <lucide-icon name="phone" class="w-3.5 h-3.5"></lucide-icon>
+              <span>{{ sp.contact }}</span>
+            </span>
+          </div>
+
+          <div class="p-5 space-y-5">
+            <!-- Tarifs de la spécialité -->
+            <div *ngIf="sp.tarifs?.length" class="space-y-2">
+              <h5 class="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center space-x-1.5">
+                <lucide-icon name="coins" class="w-3.5 h-3.5 text-[#1d4b99]"></lucide-icon>
+                <span>Tarifs &amp; Frais de scolarité</span>
+              </h5>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div *ngFor="let t of sp.tarifs"
+                  class="p-3 rounded-xl border border-blue-100 bg-blue-50/40 flex items-center justify-between">
+                  <div>
+                    <p class="font-bold text-slate-800 text-xs">{{ getTarifTypeLabel(t.type) }}</p>
+                    <p class="text-[11px] text-slate-500">Année : {{ t.Annee || t.annee || '—' }}</p>
+                  </div>
+                  <div class="text-right">
+                    <span class="font-mono font-bold text-base text-[#1d4b99]">{{ t.montant_9mois }} {{ t.devise
+                      }}</span>
+                    <p class="text-[10px] text-slate-400">/ 9 mois</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Programmes & Matières -->
+            <div *ngIf="sp.programmes?.length" class="space-y-3">
+              <h5 class="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center space-x-1.5">
+                <lucide-icon name="book-open" class="w-3.5 h-3.5 text-[#1d4b99]"></lucide-icon>
+                <span>Programmes d'étude &amp; Matières</span>
+              </h5>
+              <div class="space-y-3">
+                <div *ngFor="let prog of sp.programmes" class="rounded-xl border border-slate-200 overflow-hidden">
+                  <div
+                    class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
+                    <div class="flex items-center space-x-2">
+                      <span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-[#1d4b99] text-white">
+                        S{{ prog.semestre }}
+                      </span>
+                      <span class="font-bold text-slate-800 text-xs">{{ prog.nom }}</span>
+                    </div>
+                    <span class="text-[11px] text-slate-500 font-medium">
+                      {{ prog.matieres.length || 0 }} matière(s)
+                    </span>
+                  </div>
+                  <div *ngIf="prog.description"
+                    class="px-4 py-2 text-xs text-slate-600 bg-white border-b border-slate-100">
+                    {{ prog.description }}
+                  </div>
+                  <div *ngIf="prog.matieres?.length" class="divide-y divide-slate-100 bg-white">
+                    <div *ngFor="let mat of prog.matieres"
+                      class="px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-slate-50/70 transition-colors">
+                      <div class="min-w-0">
+                        <p class="font-semibold text-slate-800 text-xs">{{ mat.nom }}</p>
+                        <p *ngIf="mat.description" class="text-[11px] text-slate-500 mt-0.5">{{ mat.description }}</p>
+                      </div>
+                      <div class="flex items-center space-x-2 shrink-0">
+                        <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[11px] font-semibold">
+                          Coeff. {{ mat.coefficient }}
+                        </span>
+                        <span class="px-2 py-0.5 rounded bg-teal-50 text-[#1d4b99] text-[11px] font-semibold">
+                          {{ mat.volumeHoraire }}h
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: Équivalences -->
+      <div *ngIf="viewTab() === 'equivalences'" class="space-y-3">
+        <div *ngFor="let eq of vf.equivalences"
+          class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-1.5">
+          <div class="flex items-center space-x-2">
+            <span class="px-2.5 py-0.5 rounded-md text-xs font-bold bg-blue-50 text-[#1d4b99] border border-blue-100">
+              Origine : {{ eq.formation_Origine }}
+            </span>
+          </div>
+          <p *ngIf="eq.desciption" class="text-slate-700 text-sm">{{ eq.desciption }}</p>
+          <p *ngIf="eq.conditions" class="text-xs text-slate-500">
+            <span class="font-semibold text-slate-600">Conditions :</span> {{ eq.conditions }}
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <div class="px-6 py-4 bg-white border-t border-slate-200 flex items-center justify-between shrink-0">
+      <button type="button" (click)="editFromView()"
+        class="flex items-center space-x-1.5 px-4 py-2 border border-slate-300 text-slate-700 hover:bg-slate-50 rounded-lg text-sm font-semibold transition-colors">
+        <lucide-icon name="edit" class="w-4 h-4"></lucide-icon>
+        <span>Modifier</span>
+      </button>
+      <button type="button" (click)="closeViewModal()"
+        class="px-5 py-2 bg-[#1d4b99] text-white rounded-lg text-sm font-bold hover:bg-[#153c80] transition-colors shadow-sm">
+        Fermer
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div *ngIf="isDeleteModalOpen()" [@fadeIn]
+  class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+  <div [@modalSlide] class="relative bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
+    <button (click)="closeDeleteModal()" title="Fermer"
+      class="absolute top-4 right-4 p-1 text-slate-400 hover:text-slate-600 rounded-lg transition-colors">
+      <lucide-icon name="x" class="w-5 h-5"></lucide-icon>
+    </button>
+    <div class="p-6 text-center space-y-4">
+      <div class="w-12 h-12 bg-red-50 text-red-600 rounded-full flex items-center justify-center mx-auto">
+        <lucide-icon name="trash-2" class="w-6 h-6"></lucide-icon>
+      </div>
+      <div class="space-y-1">
+        <h3 class="text-lg font-bold text-slate-800">Supprimer cette formation ?</h3>
+        <p class="text-sm text-slate-500">
+          La formation <span class="font-semibold text-slate-700">{{ deletingFormation()?.nom }}</span> sera supprimée
+          définitivement.
+        </p>
+      </div>
+      <div class="flex justify-center space-x-3 pt-2">
+        <button (click)="closeDeleteModal()"
+          class="px-4 py-2 border border-slate-300 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors">
+          Annuler
+        </button>
+        <button (click)="confirmDelete()" [disabled]="isSaving()"
+          class="px-4 py-2 bg-red-600 text-white rounded-lg text-sm font-bold hover:bg-red-700 transition-colors shadow-sm disabled:opacity-50">
+          {{ isSaving() ? 'Suppression...' : 'Supprimer' }}
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

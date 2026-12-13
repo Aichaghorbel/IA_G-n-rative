@@ -34,8 +34,9 @@ export class EntretiensComponent implements OnInit {
   private route = inject(ActivatedRoute);
 
   ngOnInit() {
+    this.orientationService.loadTeacherData();
     this.route.queryParams.subscribe(params => {
-      if (params['statut'] === 'Planifié' || params['statut'] === 'Terminé') {
+      if (['Planifié', 'Confirmé', 'Reporté', 'Terminé', 'Annulé'].includes(params['statut'])) {
         this.statutFilter.set(params['statut']);
         this.currentPage.set(1);
       }
@@ -60,7 +61,7 @@ export class EntretiensComponent implements OnInit {
 
   // Pagination state (identique à students)
   currentPage = signal<number>(1);
-  itemsPerPage = 6;
+  itemsPerPage = 5;
 
   // Modal Planifier (champs initialement vides)
   isPlanifierModalOpen = signal<boolean>(false);
@@ -84,10 +85,36 @@ export class EntretiensComponent implements OnInit {
   // Modal Mener Entretien / Compte-rendu
   isMenerModalOpen = signal<boolean>(false);
   entretienEnCours = signal<Entretien | null>(null);
+  candidatEnCours = computed<CandidatOrientation | null>(() => {
+    const ent = this.entretienEnCours();
+    if (!ent) return null;
+    return this.allCandidats().find(c => c.id === ent.candidatId) || null;
+  });
   isReadOnly = computed(() => this.entretienEnCours()?.statut === 'Terminé');
   formAvis = signal<'Favorable' | 'Défavorable'>('Favorable');
   formNotes = '';
   formOrientationFinale = '';
+
+  quickNoteSuggestions = [
+    'Excellente motivation',
+    'Profil adapté à la filière',
+    'Projet professionnel cohérent',
+    'Bases techniques à renforcer'
+  ];
+
+  getInitials(name?: string): string {
+    if (!name) return 'CD';
+    return name.trim().split(/\s+/).map(p => p[0]).join('').toUpperCase().slice(0, 2);
+  }
+
+  appendQuickNote(text: string): void {
+    const trimmed = this.formNotes.trim();
+    if (!trimmed) {
+      this.formNotes = text + '.';
+    } else if (!trimmed.toLowerCase().includes(text.toLowerCase())) {
+      this.formNotes = `${trimmed}\n• ${text}.`;
+    }
+  }
 
   filteredEntretiens = computed(() => {
     const q = this.searchQuery().toLowerCase().trim();
@@ -99,7 +126,6 @@ export class EntretiensComponent implements OnInit {
     return this.entretiens().filter(e => {
       const cand = this.allCandidats().find(c => c.id === e.candidatId);
       if (cand && cand.universiteSouhaitee !== uni) return false;
-      if (!cand && !allowedIds.has(e.candidatId) && !e.salleOuLien.toUpperCase().includes(uni)) return false;
 
       const matchSearch = !q ||
         e.candidatNom.toLowerCase().includes(q) ||
@@ -108,6 +134,11 @@ export class EntretiensComponent implements OnInit {
       const matchStatut = st === 'TOUS' || e.statut === st;
       const matchAvis = av === 'TOUS' || (e.avisEnseignant === av);
       return matchSearch && matchStatut && matchAvis;
+    }).sort((a, b) => {
+      const dtA = `${a.date || ''}T${a.heure || '00:00'}`;
+      const dtB = `${b.date || ''}T${b.heure || '00:00'}`;
+      if (dtA !== dtB) return dtB.localeCompare(dtA);
+      return (Number(b.id) || 0) - (Number(a.id) || 0);
     });
   });
 
@@ -126,9 +157,13 @@ export class EntretiensComponent implements OnInit {
     return Array.from({ length: total }, (_, i) => i + 1);
   });
 
+  candidatsQcmPasse = computed(() =>
+    this.orientationService.candidatsQcmPasse().filter(c => c.universiteSouhaitee === this.teacherUni())
+  );
+
   candidatsSansEntretien = computed(() => {
     const idsAvecEntretien = new Set(this.entretiens().map(e => e.candidatId));
-    return this.candidats().filter(c => !idsAvecEntretien.has(c.id));
+    return this.candidatsQcmPasse().filter(c => !idsAvecEntretien.has(c.id));
   });
 
   toggleFilter() {
@@ -162,7 +197,9 @@ export class EntretiensComponent implements OnInit {
   }
 
   onCandidatPlanifChange(id: string) {
-    const found = this.candidats().find(c => c.id === id) || null;
+    const found = this.candidatsQcmPasse().find(c => c.id === id)
+      || this.candidats().find(c => c.id === id)
+      || null;
     this.selectedCandidatForPlanif.set(found);
   }
 
@@ -206,12 +243,13 @@ export class EntretiensComponent implements OnInit {
       return;
     }
 
-    const enseignantNom = this.user()?.name || 'Prof. Dupont';
+    const enseignantNom = this.user()?.name || '';
     const lieuComplet = this.formFormat() === 'Présentiel'
       ? `Présentiel : ${this.formSalle}`
       : `Visio : ${this.formLienVisio}`;
 
     this.orientationService.planifierEntretien(cand, this.formDate, this.formHeure, lieuComplet, enseignantNom);
+    this.currentPage.set(1);
     this.closePlanifierModal();
   }
 
@@ -221,7 +259,7 @@ export class EntretiensComponent implements OnInit {
     this.formNotes = e.notesEntretien || '';
 
     const cand = this.candidats().find(c => c.id === e.candidatId);
-    this.formOrientationFinale = e.orientationFinale || cand?.filiereSouhaitee || 'Génie Logiciel & Informatique (IIT)';
+    this.formOrientationFinale = e.orientationFinale || cand?.filiereSouhaitee || '';
 
     this.isMenerModalOpen.set(true);
   }

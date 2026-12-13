@@ -35,6 +35,8 @@ export class StudentsListComponent implements OnInit {
   private route = inject(ActivatedRoute);
 
   ngOnInit() {
+    this.orientationService.loadTeacherData();
+    this.orientationService.loadFormations();
     this.route.queryParams.subscribe(params => {
       const statut = params['statut'];
       if (statut === 'Orientation validée' || statut === 'Orientation ajustée' || statut === 'En attente entretien') {
@@ -70,21 +72,11 @@ export class StudentsListComponent implements OnInit {
   nouvelleFiliere = '';
   motifAjustement = '';
 
-  // Options de réorientation IIT / ISB
-  filieresDisponibles = [
-    { uni: 'IIT', nom: 'Architecture (IIT)' },
-    { uni: 'IIT', nom: 'Génie Logiciel & Informatique (IIT)' },
-    { uni: 'IIT', nom: 'Génie Civil & BTP (IIT)' },
-    { uni: 'IIT', nom: 'Génie Mécanique & Robotique (IIT)' },
-    { uni: 'IIT', nom: 'Génie des Télécommunications & IoT (IIT)' },
-    { uni: 'IIT', nom: 'Cycle Préparatoire aux Grandes Écoles (IIT)' },
-    { uni: 'IIT', nom: 'Licence en Technologie & Informatique (IIT)' },
-    { uni: 'ISB', nom: 'Licence en Business Intelligence & Analytics (ISB)' },
-    { uni: 'ISB', nom: 'Licence en Gestion & Marketing Digital (ISB)' },
-    { uni: 'ISB', nom: 'Licence en Comptabilité & Finance (ISB)' },
-    { uni: 'ISB', nom: 'Master en Finance & Ingénierie Financière (ISB)' },
-    { uni: 'ISB', nom: 'MBA - Master in Business Administration (ISB)' }
-  ];
+  // Options de réorientation IIT / ISB chargées dynamiquement depuis /api/v1/formations
+  get filieresDisponibles() {
+    const list = this.orientationService.parcoursList();
+    return (list || []).map(p => ({ uni: p.universite, nom: `${p.nom} (${p.universite})` }));
+  }
 
   // Pagination
   currentPage = signal(1);
@@ -97,7 +89,7 @@ export class StudentsListComponent implements OnInit {
     const qcm = this.qcmFilter();
 
     return this.candidats().filter(c => {
-      if (c.universiteSouhaitee !== uni) return false;
+      if (!c.qcmPasse || c.universiteSouhaitee !== uni) return false;
 
       const matchesSearch = !q ||
         c.nom.toLowerCase().includes(q) ||
@@ -172,9 +164,10 @@ export class StudentsListComponent implements OnInit {
   // Use Case: Valider l'orientation
   validerOrientation(candidat: CandidatOrientation, event?: Event) {
     if (event) event.stopPropagation();
-    const filiere = candidat.filiereSouhaitee + ` (${candidat.universiteSouhaitee})`;
+    const reco = candidat.recoFiliere || candidat.recommandationIA || candidat.filiereSouhaitee;
+    const filiere = reco ? `${reco} (${candidat.universiteSouhaitee})` : candidat.universiteSouhaitee;
     this.orientationService.validerOrientation(candidat.id, filiere);
-    
+
     // Refresh modal if opened
     if (this.selectedCandidat()?.id === candidat.id) {
       const updated = this.candidats().find(c => c.id === candidat.id);
@@ -234,6 +227,7 @@ export class StudentsListComponent implements OnInit {
 
   getRecoFiliere(c: CandidatOrientation): string {
     if (c.recoFiliere) return c.recoFiliere;
+    if (c.recommandationIA) return c.recommandationIA;
     if (!c.qcmPasse) return 'Test QCM en attente';
     return c.filiereSouhaitee;
   }

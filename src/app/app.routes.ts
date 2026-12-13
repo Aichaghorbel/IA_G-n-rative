@@ -100,6 +100,30 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/admin/dashboard/admin-dashboard.component').then(m => m.AdminDashboardComponent)
       },
       {
+        path: 'documents',
+        loadComponent: () => import('./pages/admin/documents/documents.component').then(m => m.DocumentsComponent)
+      },
+       {
+        path: 'formations',
+        loadComponent: () => import('./pages/admin/formations/formations.component').then(m => m.FormationsComponent)
+      },
+      {
+        path: 'students',
+        loadComponent: () => import('./pages/admin/students/students-list.component').then(m => m.StudentsListComponent)
+      },
+      {
+        path: 'results',
+        loadComponent: () => import('./pages/admin/results/results.component').then(m => m.ResultsComponent)
+      },
+      {
+        path: 'profile',
+        loadComponent: () => import('./pages/admin/profile/profile.component').then(m => m.AdminProfileComponent)
+      },
+      {
+        path: 'settings',
+        loadComponent: () => import('./pages/admin/settings/settings.component').then(m => m.AdminSettingsComponent)
+      },
+      {
         path: '',
         pathMatch: 'full',
         redirectTo: 'dashboard'

@@ -33,8 +33,9 @@ export class ProfileComponent {
   entretiens = this.orientationService.entretiens;
 
   monRendezVous = (): Entretien | null => {
+    const email = this.user()?.email?.toLowerCase() || '';
     const list = this.entretiens();
-    return list.find(e => e.candidatEmail === 'student@test.com' || e.candidatNom.toLowerCase().includes('sophie')) || list[0] || null;
+    return list.find(e => e.candidatEmail.toLowerCase() === email) || list[0] || null;
   };
 
   activeTab = signal<string>('informations');
@@ -44,29 +45,29 @@ export class ProfileComponent {
   showPassword = signal<boolean>(false);
 
   profileData = signal({
-    nom: 'Martin',
-    prenom: 'Sophie',
-    email: 'sophie.m@example.com',
+    nom: '',
+    prenom: '',
+    email: '',
     motDePasse: '********',
-    phone: '+216 55 123 456',
-    birthDate: '1999-04-15',
-    cin: '12345678',
+    phone: '',
+    birthDate: '',
+    cin: '',
     passport: '',
     country: 'Tunisie',
-    sex: 'Femme',
-    address: '123 Rue de la République, Tunis',
-    lastDiploma: 'Baccalauréat',
-    diplomaYear: '2023',
-    university: 'ISB',
-    desiredDiploma: 'Informatique',
-    level: 'L3',
-    courseTime: 'Cours de jour',
-    knownBy: 'Réseaux sociaux',
+    sex: '',
+    address: '',
+    lastDiploma: '',
+    diplomaYear: '',
+    university: 'IIT',
+    desiredDiploma: '',
+    level: '',
+    courseTime: '',
+    knownBy: '',
     status: 'Actif',
-    inscriptionDate: '2024-06-12'
+    inscriptionDate: ''
   });
 
-  studentId = '20240156';
+  studentId = '—';
 
   editForm: FormGroup;
 
@@ -76,50 +77,52 @@ export class ProfileComponent {
     { id: 'rendez-vous', label: 'Rendez-vous' }
   ];
 
-  activities = [
-    {
-      title: 'A posé une question au Chatbot IA',
-      description: "Demande d'information sur les inscriptions",
-      time: 'Il y a 2 heures',
-      icon: 'message-square',
-      bg: 'bg-blue-50',
-      color: 'text-[#1d4b99]'
-    },
-    {
-      title: 'A généré un email',
-      description: "Demande d'attestation de scolarité",
-      time: 'Hier à 14:30',
-      icon: 'mail',
-      bg: 'bg-purple-50',
-      color: 'text-purple-500'
-    },
-    {
-      title: 'A consulté la FAQ',
-      description: 'Section Inscription',
-      time: 'Hier à 10:15',
-      icon: 'file-text',
-      bg: 'bg-emerald-50',
-      color: 'text-emerald-500'
-    },
-    {
-      title: 'A mis à jour son profil',
-      description: 'Modification des informations personnelles',
-      time: 'Il y a 3 jours',
-      icon: 'user',
-      bg: 'bg-slate-50',
-      color: 'text-slate-400'
+  get activities() {
+    const items: Array<{ title: string; description: string; time: string; icon: string; bg: string; color: string }> = [];
+
+    for (const ent of this.orientationService.entretiens().slice(0, 3)) {
+      items.push({
+        title: `Entretien ${ent.statut.toLowerCase()}`,
+        description: `${ent.salleOuLien || 'En ligne'}${ent.avisEnseignant ? ' — Avis : ' + ent.avisEnseignant : ''}`,
+        time: ent.date ? `${ent.date} à ${ent.heure}` : 'Récent',
+        icon: ent.statut === 'Terminé' || ent.statut === 'Confirmé' ? 'check-circle' : 'calendar',
+        bg: ent.statut === 'Reporté' ? 'bg-amber-50' : 'bg-blue-50',
+        color: ent.statut === 'Reporté' ? 'text-amber-600' : 'text-[#1d4b99]'
+      });
     }
-  ];
+
+    for (const n of this.orientationService.notifications().slice(0, 4)) {
+      if (items.length >= 6) break;
+      items.push({
+        title: n.titre,
+        description: n.message,
+        time: n.date || 'Récent',
+        icon: n.type === 'qcm' ? 'clipboard-check' : (n.type === 'rdv' ? 'calendar' : 'bell'),
+        bg: n.type === 'qcm' ? 'bg-purple-50' : 'bg-emerald-50',
+        color: n.type === 'qcm' ? 'text-purple-600' : 'text-emerald-600'
+      });
+    }
+
+    return items;
+  }
 
 
 
   constructor() {
     const u = this.user();
     if (u) {
-      const parts = (u.name || '').split(' ');
-      const prenom = parts[0] || this.profileData().prenom;
-      const nom = parts.slice(1).join(' ') || this.profileData().nom;
-      this.profileData.update(d => ({ ...d, nom, prenom, email: u.email || d.email }));
+      const parts = (u.name || '').trim().split(/\s+/);
+      const prenom = parts[0] || '';
+      const nom = parts.slice(1).join(' ') || '';
+      this.studentId = u.id || '—';
+      this.profileData.update(d => ({
+        ...d,
+        nom,
+        prenom,
+        email: u.email || '',
+        university: u.university || d.university,
+        desiredDiploma: u.field || d.desiredDiploma
+      }));
     }
 
     this.editForm = this.fb.group({
@@ -142,12 +145,44 @@ export class ProfileComponent {
       courseTime: [this.profileData().courseTime],
       knownBy: [this.profileData().knownBy]
     });
+
+    this.orientationService.loadStudentData();
+    this.orientationService.getMyCandidateProfile().subscribe(me => {
+      if (me) {
+        if (me.id) {
+          this.studentId = String(me.id);
+        }
+        const updated = {
+          ...this.profileData(),
+          nom: me.nom || this.profileData().nom,
+          prenom: me.prenom || this.profileData().prenom,
+          email: me.email || this.profileData().email,
+          phone: me.telephone || '',
+          birthDate: me.dateNaissance || '',
+          cin: me.CIN || '',
+          passport: me.passport || '',
+          country: me.pays || 'Tunisie',
+          sex: me.sexe || '',
+          address: me.adresse || '',
+          lastDiploma: me.dernierDiplomeObtenu || '',
+          diplomaYear: me.anneeObtention || '',
+          university: me.universite || this.profileData().university,
+          desiredDiploma: me.diplomeSouhaite || '',
+          level: me.niveau ? String(me.niveau) : '',
+          courseTime: me.cours || '',
+          knownBy: me.sourceConnaissanceUniversite || '',
+          inscriptionDate: me.created_at ? me.created_at.split('T')[0] : ''
+        };
+        this.profileData.set(updated);
+        this.editForm.patchValue(updated);
+      }
+    });
   }
 
   initials() {
-    return (this.profileData().prenom[0] + this.profileData().nom[0])
-      .toUpperCase()
-      .slice(0, 2);
+    const p = this.profileData().prenom?.trim()?.[0] || '';
+    const n = this.profileData().nom?.trim()?.[0] || '';
+    return (p + n).toUpperCase().slice(0, 2) || 'C';
   }
 
   formatDate(dateStr: string) {
@@ -170,7 +205,36 @@ export class ProfileComponent {
 
   handleSave() {
     if (this.editForm.valid) {
-      this.profileData.set(this.editForm.value);
+      const v = this.editForm.value;
+      this.profileData.set(v);
+      this.orientationService.updateMyCandidateProfile({
+        nom: v.nom,
+        prenom: v.prenom,
+        telephone: v.phone || null,
+        CIN: v.cin || null,
+        passport: v.passport || null,
+        pays: v.country || null,
+        dateNaissance: v.birthDate || null,
+        sexe: v.sex || null,
+        adresse: v.address || null,
+        universite: v.university || null,
+        dernierDiplomeObtenu: v.lastDiploma || null,
+        anneeObtention: v.diplomaYear || null,
+        diplomeSouhaite: v.desiredDiploma || null,
+        niveau: v.level ? Number(v.level) : null,
+        cours: v.courseTime || null,
+        sourceConnaissanceUniversite: v.knownBy || null
+      }).subscribe(updated => {
+        if (updated) {
+          this.authService.user.update(curr => curr ? {
+            ...curr,
+            name: `${v.prenom || ''} ${v.nom || ''}`.trim() || curr.name,
+            university: v.university || curr.university,
+            field: v.desiredDiploma || curr.field
+          } : curr);
+          this.orientationService.loadStudentData();
+        }
+      });
       this.isEditing.set(false);
       this.showToast.set(true);
       setTimeout(() => this.showToast.set(false), 3000);

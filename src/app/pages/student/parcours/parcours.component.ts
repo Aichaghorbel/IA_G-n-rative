@@ -1,4 +1,4 @@
-import { Component, inject, signal, computed, ViewChild, ElementRef } from '@angular/core';
+import { Component, inject, signal, computed, ViewChild, ElementRef, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
@@ -15,8 +15,12 @@ export type SchoolFilter = 'ALL' | 'IIT' | 'ISB';
   templateUrl: './parcours.component.html',
   styleUrls: ['./parcours.component.css']
 })
-export class ParcoursComponent {
+export class ParcoursComponent implements OnInit {
   @ViewChild('parcoursScrollContainer') parcoursScrollContainer!: ElementRef<HTMLDivElement>;
+
+  ngOnInit(): void {
+    this.orientationService.loadFormations();
+  }
 
   private orientationService = inject(OrientationService);
   private authService = inject(AuthService);
@@ -359,8 +363,10 @@ export class ParcoursComponent {
   }
 
   openPreinscription(p: Parcours) {
-    this.router.navigate(['/student/preinscription'], {
+    const targetRoute = this.isPublicMode() ? '/preinscription' : '/student/preinscription';
+    this.router.navigate([targetRoute], {
       queryParams: {
+        formationId: p.id,
         filiere: p.nom,
         uni: p.universite
       }

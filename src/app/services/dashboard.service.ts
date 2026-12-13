@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { Observable, catchError, of } from 'rxjs';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { Observable, catchError, forkJoin, map, of } from 'rxjs';
 import { environment } from '../../environments/environment';
 
 @Injectable({
@@ -8,32 +8,164 @@ import { environment } from '../../environments/environment';
 })
 export class DashboardService {
   private http = inject(HttpClient);
+  private readonly apiV1 = `${environment.apiUrl}/v1`;
+
+  private getAuthHeaders(): HttpHeaders {
+    const token = localStorage.getItem('unihelp_token');
+    return token && !token.startsWith('static-token-')
+      ? new HttpHeaders({ Authorization: `Bearer ${token}` })
+      : new HttpHeaders();
+  }
+
+  private hasBackendToken(): boolean {
+    const token = localStorage.getItem('unihelp_token');
+    return Boolean(token && !token.startsWith('static-token-'));
+  }
 
   getStudentDashboard(): Observable<any> {
-    return this.http.get<any>(`${environment.apiUrl}/student/dashboard`).pipe(
-      catchError(err => {
-        console.warn('Could not fetch student dashboard from API, using fallback data', err);
-        return of(null);
-      })
+    if (!this.hasBackendToken()) return of(null);
+    const headers = this.getAuthHeaders();
+    return forkJoin({
+      profile: this.http.get<any>(`${this.apiV1}/candidates/me`, { headers }).pipe(catchError(() => of(null))),
+      appointments: this.http.get<any[]>(`${this.apiV1}/appointments/me`, { headers }).pipe(catchError(() => of([]))),
+      conversations: this.http.get<any[]>(`${this.apiV1}/conversations`, { headers }).pipe(catchError(() => of([]))),
+      recommendations: this.http.get<any[]>(`${this.apiV1}/recommendations/me`, { headers }).pipe(catchError(() => of([]))),
+      notifications: this.http.get<any[]>(`${this.apiV1}/notifications`, { headers }).pipe(catchError(() => of([])))
+    }).pipe(
+      map(({ profile, appointments, conversations, recommendations, notifications }) => {
+        if (!profile) return null;
+
+        const convCount = conversations.length;
+        const recoCount = recommendations.length;
+        const aptCount = appointments.length;
+        const qcmCount = typeof profile.qcm_score === 'number' ? 1 : 0;
+
+        const progressionData = [
+          { name: 'Conversations IA', value: convCount },
+          { name: 'Recommandations', value: recoCount },
+          { name: 'QCM', value: qcmCount },
+          { name: 'Entretiens', value: aptCount }
+        ];
+
+        const recentActivity: Array<{ id: number; action: string; time: string; type: string }> = [];
+        if (typeof profile.qcm_score === 'number') {
+          recentActivity.push({
+            id: 90,
+            action: `QCM d'orientation complété (${Math.round(profile.qcm_score)}%)`,
+            time: profile.qcm_date ? new Date(profile.qcm_date).toLocaleDateString('fr-FR') : 'Récent',
+            type: 'qcm'
+          });
+        }
+        notifications.slice(0, 4).forEach((n: any, idx: number) => {
+          recentActivity.push({
+            id: n.id || idx + 1,
+            action: n.contenu || n.message || n.type || 'Notification',
+            time: n.dateEnvoi ? new Date(n.dateEnvoi).toLocaleDateString('fr-FR') : 'Récent',
+            type: 'info'
+          });
+        });
+        appointments.slice(0, 2).forEach((a: any, idx: number) => {
+          recentActivity.push({
+            id: 100 + idx,
+            action: `Entretien ${a.statut || 'planifié'} (${a.salleOuLien || 'En ligne'})`,
+            time: a.dateHeure ? new Date(a.dateHeure).toLocaleDateString('fr-FR') : 'Planifié',
+            type: 'rdv'
+          });
+        });
+        conversations.slice(0, 2).forEach((c: any, idx: number) => {
+          recentActivity.push({
+            id: 200 + idx,
+            action: c.titre || 'Échange avec SmartCampus AI',
+            time: c.created_at ? new Date(c.created_at).toLocaleDateString('fr-FR') : 'Récent',
+            type: 'chat'
+          });
+        });
+
+        const favoriteMessages = recommendations.slice(0, 4).map((r: any, idx: number) => ({
+          id: r.id || idx + 1,
+          text: r.justification || `Recommandation : ${r.formation_nom || 'Filière adaptée'}`,
+          source: 'SmartCampus AI',
+          time: r.score ? `${Math.round(r.score * 100)}% compatibilité` : 'Recommandé'
+        }));
+
+        const days = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
+        const weeklyMessages = Array(7).fill(0);
+        const weeklyActivity = Array(7).fill(0);
+
+        const months = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin', 'Juil', 'Août', 'Sep', 'Oct', 'Nov', 'Déc'];
+        const monthlyMessages = Array(12).fill(0);
+        const monthlyActivity = Array(12).fill(0);
+
+        const addDatePoint = (isoDate: string | undefined, isMessage: boolean) => {
+          if (!isoDate) return;
+          const d = new Date(isoDate);
+          if (Number.isNaN(d.getTime())) return;
+          const jsDay = d.getDay(); // 0=Dim..6=Sam
+          const dayIdx = jsDay === 0 ? 6 : jsDay - 1; // 0=Lun..6=Dim
+          const monthIdx = d.getMonth();
+
+          weeklyActivity[dayIdx] += 1;
+          monthlyActivity[monthIdx] += 1;
+          if (isMessage) {
+            weeklyMessages[dayIdx] += 1;
+            monthlyMessages[monthIdx] += 1;
+          }
+        };
+
+        conversations.forEach((c: any) => addDatePoint(c.created_at, true));
+        recommendations.forEach((r: any) => addDatePoint(r.created_at || r.dateGeneration, false));
+        appointments.forEach((a: any) => addDatePoint(a.dateHeure, false));
+        notifications.forEach((n: any) => addDatePoint(n.dateEnvoi, false));
+        if (profile.qcm_date) addDatePoint(profile.qcm_date, false);
+
+        const weeklyData = days.map((name, i) => ({
+          name,
+          messages: weeklyMessages[i],
+          activite: weeklyActivity[i]
+        }));
+
+        const monthlyData = months.map((name, i) => ({
+          name,
+          messages: monthlyMessages[i],
+          activite: monthlyActivity[i]
+        }));
+
+        return {
+          profile,
+          appointments,
+          progressionData,
+          recentActivity,
+          favoriteMessages,
+          weeklyData,
+          monthlyData
+        };
+      }),
+      catchError(() => of(null))
     );
   }
 
   getAdminDashboard(): Observable<any> {
-    return this.http.get<any>(`${environment.apiUrl}/admin/dashboard`).pipe(
-      catchError(err => {
-        console.warn('Could not fetch admin dashboard from API, using fallback data', err);
-        return of(null);
-      })
+    if (!this.hasBackendToken()) return of(null);
+    const headers = this.getAuthHeaders();
+    return forkJoin({
+      overview: this.http.get<any>(`${this.apiV1}/stats/overview`, { headers }).pipe(catchError(() => of(null))),
+      funnel: this.http.get<any>(`${this.apiV1}/stats/funnel`, { headers }).pipe(catchError(() => of(null))),
+      programs: this.http.get<any>(`${this.apiV1}/stats/programs`, { headers }).pipe(catchError(() => of(null))),
+      logs: this.http.get<any[]>(`${this.apiV1}/admin/logs`, { headers }).pipe(catchError(() => of([])))
+    }).pipe(
+      map(res => (res.overview ? res : null)),
+      catchError(() => of(null))
     );
   }
 
   getEnseignantDashboard(): Observable<any> {
-    return this.http.get<any>(`${environment.apiUrl}/enseignant/dashboard`).pipe(
-      catchError(err => {
-        console.warn('Could not fetch enseignant dashboard from API, using fallback data', err);
-        return of(null);
-      })
+    if (!this.hasBackendToken()) return of(null);
+    const headers = this.getAuthHeaders();
+    return forkJoin({
+      candidates: this.http.get<any[]>(`${this.apiV1}/candidates`, { headers }).pipe(catchError(() => of([]))),
+      appointments: this.http.get<any[]>(`${this.apiV1}/appointments`, { headers }).pipe(catchError(() => of([])))
+    }).pipe(
+      catchError(() => of(null))
     );
   }
 }
-

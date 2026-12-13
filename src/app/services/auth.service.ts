@@ -1,7 +1,7 @@
 import { Injectable, signal, effect, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-// import { firstValueFrom } from 'rxjs';                       // ← [STATIC MODE] non utilisé
-// import { environment } from '../../environments/environment'; // ← [STATIC MODE] non utilisé
+import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { firstValueFrom } from 'rxjs';
+import { environment } from '../../environments/environment';
 
 export type Role = 'student' | 'admin' | 'enseignant';
 
@@ -15,10 +15,27 @@ export interface User {
   field?: string;
 }
 
-export interface AuthResponse {
+interface BackendTokenResponse {
   access_token: string;
   token_type: string;
-  user: User;
+  expires_in?: number;
+  refresh_token?: string;
+  role: string;
+  user_id: number;
+}
+
+export interface BackendMeResponse {
+  id: number;
+  email: string;
+  role: string;
+  nom: string;
+  prenom: string;
+  telephone?: string | null;
+  departement?: string | null;
+  gradAcademique?: string | null;
+  specialite?: string | null;
+  universite?: string | null;
+  permissions: string[];
 }
 
 @Injectable({
@@ -28,27 +45,8 @@ export class AuthService {
   private http = inject(HttpClient);
   private readonly STORAGE_KEY = 'eduportal_user';
   private readonly TOKEN_KEY = 'unihelp_token';
-  private readonly REGISTERED_USERS_KEY = 'eduportal_registered_users';
-
-  // ─── [STATIC MODE] Comptes de test ──────────────────────────────────────────
-  // Pour revenir à l'API réelle : commenter ce bloc et décommenter les imports ci-dessus
-  private readonly STATIC_USERS: Record<string, User & { password: string }> = {
-    'student@test.com': {
-      id: 'stu-001', name: 'Sophie Martin', email: 'student@test.com',
-      role: 'student', password: '1234',
-      university: 'ISB', field: 'Informatique'
-    },
-    'admin@test.com': {
-      id: 'adm-001', name: 'Admin Principal', email: 'admin@test.com',
-      role: 'admin', password: '1234'
-    },
-    'enseignant@test.com': {
-      id: 'ens-001', name: 'Prof. Dupont', email: 'enseignant@test.com',
-      role: 'enseignant', password: '1234',
-      university: 'IIT', field: 'Génie Logiciel'
-    }
-  };
-  // ────────────────────────────────────────────────────────────────────────────
+  private readonly REFRESH_TOKEN_KEY = 'unihelp_refresh_token';
+  private readonly authBaseUrl = `${environment.apiUrl}/v1/auth`;
 
   // Signals for state
   user = signal<User | null>(null);
@@ -80,71 +78,73 @@ export class AuthService {
     });
   }
 
-  private getRegisteredUsers(): Record<string, User & { password: string }> {
-    try {
-      const raw = localStorage.getItem(this.REGISTERED_USERS_KEY);
-      return raw ? JSON.parse(raw) : {};
-    } catch {
-      return {};
-    }
-  }
-
-  private saveRegisteredUser(user: User & { password: string }): void {
-    const users = this.getRegisteredUsers();
-    users[user.email.toLowerCase()] = user;
-    localStorage.setItem(this.REGISTERED_USERS_KEY, JSON.stringify(users));
+  private mapBackendRole(role: string): Role {
+    const r = (role || '').toLowerCase();
+    if (r.includes('admin') || r === 'a') return 'admin';
+    if (r.includes('enseignant') || r === 'e') return 'enseignant';
+    return 'student';
   }
 
   async login(email: string, password = 'password', fallbackRole: Role = 'student'): Promise<void> {
     this.isLoading.set(true);
 
     try {
-      // ═════════════════════════════════════════════════════════════════════════
-      // [STATIC MODE] - Authentification locale sans backend
-      // Pour réactiver l'API réelle : commenter ce bloc et décommenter le bloc API ci-dessous
-      // ═════════════════════════════════════════════════════════════════════════
-      await new Promise(resolve => setTimeout(resolve, 400)); // simulation délai réseau
-
       const normalizedEmail = email.trim().toLowerCase();
-      const registeredUsers = this.getRegisteredUsers();
-      const staticUser = registeredUsers[normalizedEmail] || this.STATIC_USERS[normalizedEmail];
-      if (!staticUser) {
-        throw new Error('Aucun compte trouvé avec cet email.');
+
+      // 1. Authentification réelle via le backend SmartCampus (/api/v1/auth/login)
+      try {
+        const tokenRes = await firstValueFrom(
+          this.http.post<BackendTokenResponse>(`${this.authBaseUrl}/login`, {
+            email: normalizedEmail,
+            password
+          })
+        );
+
+        localStorage.setItem(this.TOKEN_KEY, tokenRes.access_token);
+        if (tokenRes.refresh_token) {
+          localStorage.setItem(this.REFRESH_TOKEN_KEY, tokenRes.refresh_token);
+        }
+
+        const detectedUni = normalizedEmail.includes('isb') ? 'ISB' : 'IIT';
+        let mappedUser: User = {
+          id: String(tokenRes.user_id),
+          name: normalizedEmail.split('@')[0],
+          email: normalizedEmail,
+          role: this.mapBackendRole(tokenRes.role),
+          university: detectedUni
+        };
+
+        try {
+          const me = await firstValueFrom(
+            this.http.get<BackendMeResponse>(`${this.authBaseUrl}/me`, {
+              headers: new HttpHeaders({ Authorization: `Bearer ${tokenRes.access_token}` })
+            })
+          );
+          mappedUser = {
+            id: String(me.id),
+            name: `${me.prenom} ${me.nom}`.trim() || me.email,
+            email: me.email,
+            role: this.mapBackendRole(me.role),
+            field: me.departement || me.specialite || undefined,
+            university: me.universite === 'ISB' ? 'ISB' : (me.universite === 'IIT' ? 'IIT' : (me.email.toLowerCase().includes('isb') ? 'ISB' : 'IIT'))
+          };
+        } catch {
+          // Si /me échoue, on garde les infos issues du token
+        }
+
+        this.user.set(mappedUser);
+      } catch (apiError: any) {
+        if (apiError?.status === 0) {
+          throw new Error('Impossible de contacter le serveur SmartCampus.');
+        }
+        const detail =
+          apiError?.error?.error?.message ||
+          apiError?.error?.detail ||
+          apiError?.error?.message;
+        throw new Error(detail || 'Email ou mot de passe incorrect.');
       }
-      if (staticUser.password !== password) {
-        throw new Error('Mot de passe incorrect.');
-      }
-      const { password: _pwd, ...userWithoutPassword } = staticUser;
-      localStorage.setItem(this.TOKEN_KEY, 'static-token-' + staticUser.id);
-      this.user.set(userWithoutPassword);
-      // ═════════════════════════════════════════════════════════════════════════
-
-      // ─── [API RÉELLE] Décommenter pour connecter au backend ──────────────────
-      // const res = await firstValueFrom(
-      //   this.http.post<AuthResponse>(`${environment.apiUrl}/auth/login`, {
-      //     email,
-      //     password
-      //   })
-      // );
-      // if (res && res.access_token) {
-      //   localStorage.setItem(this.TOKEN_KEY, res.access_token);
-      //   this.user.set(res.user);
-      // }
-      // ─────────────────────────────────────────────────────────────────────────
-
-    } catch (apiError: any) {
-      // ─── [API RÉELLE] Gestion erreurs HTTP ───────────────────────────────────
-      // if (apiError.status === 401 || apiError.status === 400 || apiError.status === 403) {
-      //   const errorMsg = apiError?.error?.detail || 'Email ou mot de passe incorrect';
-      //   throw new Error(errorMsg);
-      // }
-      // if (apiError.status === 0) {
-      //   throw new Error('Impossible de contacter le serveur. Verifiez que le backend est lance.');
-      // }
-      // throw new Error(apiError?.error?.detail || apiError?.message || 'Identifiants incorrects');
-      // ─────────────────────────────────────────────────────────────────────────
-
-      throw new Error(apiError?.message || 'Identifiants incorrects');
+    } catch (err: any) {
+      throw new Error(err?.message || 'Identifiants incorrects');
     } finally {
       this.isLoading.set(false);
     }
@@ -154,65 +154,73 @@ export class AuthService {
     this.isLoading.set(true);
 
     const isTeacher = data.role === 'enseignant';
+    const normalizedEmail = (data.email || '').trim().toLowerCase();
+    const nom = data.nom || data.lastName || data.name || 'Utilisateur';
+    const prenom = data.prenom || data.firstName || '';
+
+    const payload = {
+      email: normalizedEmail,
+      password: data.password,
+      nom,
+      prenom,
+      role: isTeacher ? 'Enseignant' : 'Candidat',
+      telephone: data.phone || data.telephone || null,
+      universite: data.university || data.universite || 'IIT',
+      departement: data.department || data.departement || null,
+      gradAcademique: data.grade || data.gradAcademique || null,
+      specialite: data.specialite || data.field || null,
+      cin: data.cinPassport || data.cin || null,
+      pays: data.country || data.pays || null,
+      dateNaissance: data.birthDate || null,
+      sexe: data.sex || null,
+      adresse: data.address || null,
+      dernierDiplomeObtenu: data.lastDiploma || null,
+      anneeObtention: data.diplomaYear || null,
+      diplomeSouhaite: data.desiredDiploma || null,
+      niveau: data.level ? Number(data.level) : null,
+      cours: data.courseTime || null,
+      sourceConnaissanceUniversite: data.knownBy || null
+    };
 
     try {
-      // ═════════════════════════════════════════════════════════════════════════
-      // [STATIC MODE] - Inscription locale sans backend
-      // Pour réactiver l'API réelle : commenter ce bloc et décommenter le bloc API ci-dessous
-      // ═════════════════════════════════════════════════════════════════════════
-      await new Promise(resolve => setTimeout(resolve, 500)); // simulation délai réseau
+      const res = await firstValueFrom(
+        this.http.post<BackendTokenResponse>(`${this.authBaseUrl}/register`, payload)
+      );
 
-      const normalizedEmail = (data.email || '').trim().toLowerCase();
-      const registeredUsers = this.getRegisteredUsers();
-      if (this.STATIC_USERS[normalizedEmail] || registeredUsers[normalizedEmail]) {
-        throw new Error('Un compte existe déjà avec cet email.');
+      if (res && res.access_token) {
+        localStorage.setItem(this.TOKEN_KEY, res.access_token);
+        if (res.refresh_token) {
+          localStorage.setItem(this.REFRESH_TOKEN_KEY, res.refresh_token);
+        }
+        const newUser: User = {
+          id: String(res.user_id),
+          name: `${prenom} ${nom}`.trim() || normalizedEmail,
+          email: normalizedEmail,
+          role: this.mapBackendRole(res.role),
+          university: data.university || 'IIT',
+          field: data.field || data.desiredDiploma || 'Informatique'
+        };
+        this.user.set(newUser);
       }
-
-      const newUser: User = {
-        id: 'usr-' + Date.now(),
-        name: `${data.prenom || data.firstName || ''} ${data.nom || data.lastName || data.name || 'Nouvel Utilisateur'}`.trim(),
-        email: normalizedEmail,
-        role: isTeacher ? 'enseignant' : ((data.role as Role) || 'student'),
-        university: data.university || 'ISB',
-        field: data.field || 'Informatique'
-      };
-      this.saveRegisteredUser({ ...newUser, password: data.password || '1234' });
-      localStorage.setItem(this.TOKEN_KEY, 'static-token-' + newUser.id);
-      this.user.set(newUser);
-      // ═════════════════════════════════════════════════════════════════════════
-
-      // ─── [API RÉELLE] Décommenter pour connecter au backend ──────────────────
-      // const endpoint = isTeacher
-      //   ? `${environment.apiUrl}/auth/register-teacher`
-      //   : `${environment.apiUrl}/auth/register`;
-      // const res = await firstValueFrom(
-      //   this.http.post<AuthResponse>(endpoint, data)
-      // );
-      // if (res && res.access_token) {
-      //   localStorage.setItem(this.TOKEN_KEY, res.access_token);
-      //   this.user.set(res.user);
-      // }
-      // ─────────────────────────────────────────────────────────────────────────
-
     } catch (apiError: any) {
-      // ─── [API RÉELLE] Gestion erreurs HTTP ───────────────────────────────────
-      // if (apiError.status === 400 || apiError.status === 409 || apiError.status === 422) {
-      //   throw new Error(apiError?.error?.detail || "Erreur lors de l'inscription");
-      // }
-      // if (apiError.status === 0) {
-      //   throw new Error('Impossible de contacter le serveur. Verifiez que le backend est lance.');
-      // }
-      // throw new Error(apiError?.error?.detail || apiError?.message || "Erreur lors de l'inscription");
-      // ─────────────────────────────────────────────────────────────────────────
-
-      throw new Error(apiError?.message || "Erreur lors de l'inscription");
+      if (apiError?.status === 0) {
+        throw new Error('Impossible de contacter le serveur SmartCampus (http://localhost:8000).');
+      }
+      const detail =
+        apiError?.error?.error?.details?.[0]?.issue ||
+        apiError?.error?.error?.message ||
+        apiError?.error?.detail ||
+        apiError?.message;
+      throw new Error(detail || "Erreur lors de l'inscription");
     } finally {
       this.isLoading.set(false);
     }
   }
 
   logout(): void {
+    this.http.post(`${this.authBaseUrl}/logout`, {}).subscribe({ error: () => {} });
     localStorage.removeItem(this.TOKEN_KEY);
+    localStorage.removeItem(this.REFRESH_TOKEN_KEY);
     this.user.set(null);
   }
 
@@ -223,5 +231,37 @@ export class AuthService {
       }
       return u;
     });
+  }
+
+  getMyProfile() {
+    const token = localStorage.getItem(this.TOKEN_KEY);
+    if (!token || token.startsWith('static-token-')) {
+      return Promise.resolve(null);
+    }
+    return firstValueFrom(
+      this.http.get<BackendMeResponse>(`${this.authBaseUrl}/me`, {
+        headers: new HttpHeaders({ Authorization: `Bearer ${token}` })
+      })
+    ).catch(() => null);
+  }
+
+  updateMyProfile(payload: {
+    nom?: string;
+    prenom?: string;
+    telephone?: string;
+    departement?: string;
+    gradAcademique?: string;
+    specialite?: string;
+    universite?: string;
+  }) {
+    const token = localStorage.getItem(this.TOKEN_KEY);
+    if (!token || token.startsWith('static-token-')) {
+      return Promise.resolve(null);
+    }
+    return firstValueFrom(
+      this.http.patch<BackendMeResponse>(`${this.authBaseUrl}/me`, payload, {
+        headers: new HttpHeaders({ Authorization: `Bearer ${token}` })
+      })
+    );
   }
 }

@@ -24,7 +24,11 @@ export class AdminLayoutComponent {
   isProfileOpen = signal<boolean>(false);
 
   navItems = [
-    { path: '/admin/dashboard', label: 'Tableau de bord', icon: 'layout-dashboard' }
+    { path: '/admin/dashboard', label: 'Tableau de bord', icon: 'layout-dashboard' },
+    { path: '/admin/students', label: 'Candidats orientés', icon: 'users' },
+    { path: '/admin/results', label: 'Résultats QCM', icon: 'clipboard-check' },
+    { path: '/admin/formations', label: 'Formations', icon: 'graduation-cap' },
+    { path: '/admin/documents', label: 'Documents', icon: 'file-text' }
   ];
 
   initials() {

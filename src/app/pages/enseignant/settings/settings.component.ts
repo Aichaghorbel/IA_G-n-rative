@@ -1,7 +1,8 @@
-import { Component, signal } from '@angular/core';
+import { Component, signal, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { LucideAngularModule } from 'lucide-angular';
-import { animate, style, transition, trigger, state } from '@angular/animations';
+import { animate, style, transition, trigger } from '@angular/animations';
+import { SettingsService } from '../../../services/settings.service';
 
 interface Language {
   id: string;
@@ -42,8 +43,11 @@ interface Language {
   ]
 })
 export class SettingsComponent {
-  selectedLang = signal<string>('fr');
-  isDarkMode = signal<boolean>(false);
+  private settingsService = inject(SettingsService);
+
+  selectedLang = this.settingsService.selectedLang;
+  isDarkMode = this.settingsService.isDarkMode;
+  t = this.settingsService.t;
   isAboutModalOpen = signal<boolean>(false);
 
   languages: Language[] = [
@@ -53,11 +57,11 @@ export class SettingsComponent {
   ];
 
   setSelectedLang(id: string) {
-    this.selectedLang.set(id);
+    this.settingsService.setLanguage(id);
   }
 
   toggleDarkMode() {
-    this.isDarkMode.update(v => !v);
+    this.settingsService.toggleDarkMode();
   }
 
   openAbout() {

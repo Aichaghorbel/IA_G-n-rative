@@ -11,6 +11,7 @@ import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { LucideAngularModule } from 'lucide-angular';
 import { AuthService } from '../../services/auth.service';
+import { OrientationService, Parcours } from '../../services/orientation.service';
 import { ChatbotFabComponent } from '../../components/chatbot-fab/chatbot-fab.component';
 
 export type NavSection =
@@ -42,6 +43,7 @@ interface SpotlightEvent {
 interface OrientationTrack {
   id: string;
   label: string;
+  matchedCount: number;
   previewBadge: string;
   previewQuote: string;
   highlightPrograms: string[];
@@ -58,7 +60,10 @@ interface OrientationTrack {
 export class AcceuilComponent implements OnInit, OnDestroy {
   private readonly router = inject(Router);
   private readonly authService = inject(AuthService);
+  private readonly orientationService = inject(OrientationService);
   private readonly cdr = inject(ChangeDetectorRef);
+
+  protected readonly currentYear = new Date().getFullYear();
 
   protected readonly assets = {
     iitEngineeringLab: 'assets/images/ing.jpg',
@@ -66,51 +71,116 @@ export class AcceuilComponent implements OnInit, OnDestroy {
     studioImage: 'assets/images/ai_orientation_studio.webp',
   };
 
-  protected readonly totalFormations = 8;
-  protected readonly iitCount = 5;
-  protected readonly isbCount = 3;
+  protected readonly parcoursList = this.orientationService.parcoursList;
+  protected readonly candidateMe = signal<any | null>(null);
+  protected readonly authUser = this.authService.user;
 
+  protected readonly totalFormations = computed(() => this.parcoursList().length);
+  protected readonly iitFormations = computed(() =>
+    this.parcoursList().filter((p) => p.universite === 'IIT'),
+  );
+  protected readonly isbFormations = computed(() =>
+    this.parcoursList().filter((p) => p.universite === 'ISB'),
+  );
+  protected readonly iitCount = computed(() => this.iitFormations().length);
+  protected readonly isbCount = computed(() => this.isbFormations().length);
+  protected readonly iitSpecialitesCount = computed(() =>
+    this.iitFormations().reduce((sum, p) => sum + (p.specialites?.length ?? 0), 0),
+  );
+  protected readonly isbSpecialitesCount = computed(() =>
+    this.isbFormations().reduce((sum, p) => sum + (p.specialites?.length ?? 0), 0),
+  );
+
+  protected readonly iitCategoriesLabel = computed(() =>
+    this.buildCategoriesLabel(
+      this.iitFormations(),
+      'Ingénierie · Architecture · Licence · Master · Préparatoire',
+    ),
+  );
+  protected readonly isbCategoriesLabel = computed(() =>
+    this.buildCategoriesLabel(
+      this.isbFormations(),
+      'Management · Finance · Business Intelligence · Droit',
+    ),
+  );
+  protected readonly iitPreviewPrograms = computed(() => this.iitFormations().slice(0, 3));
+  protected readonly isbPreviewPrograms = computed(() => this.isbFormations().slice(0, 3));
+
+  protected readonly authRole = computed<'student' | 'admin' | 'enseignant' | null>(
+    () => this.authService.user()?.role ?? null,
+  );
   protected readonly userMode = computed<'etudiant' | 'visiteur'>(() =>
-    this.authService.user()?.role === 'student' ? 'etudiant' : 'visiteur',
+    this.authRole() === 'student' ? 'etudiant' : 'visiteur',
   );
 
   protected readonly profile = computed(() => {
     const u = this.authService.user();
-    const prenom = u?.name ? u.name.split(' ')[0] : 'Candidat';
+    const me = this.candidateMe();
+    const prenom = me?.prenom || (u?.name ? u.name.split(' ')[0] : 'Candidat');
     return {
       prenom,
-      dernierDiplome: 'Baccalauréat',
-      anneeObtention: '2026',
+      dernierDiplome: me?.dernierDiplomeObtenu || '',
+      anneeObtention: me?.anneeObtention || '',
+      hasPreregistration: Boolean(me?.preregistration_id),
+      preinscriptionStatut: me?.preinscription_statut || null,
+      qcmScore: typeof me?.qcm_score === 'number' ? Math.round(me.qcm_score) : null,
+      qcmNiveau: me?.qcm_niveau || null,
+      diplomeSouhaite: me?.diplomeSouhaite || null,
     };
   });
 
-  /* ── Quick Access Cards ── */
-  protected readonly quickAccessCards: QuickAccessCard[] = [
-    {
-      id: 'formations',
-      title: 'Découvrir les formations',
-      description:
-        'Explorez les cycles préparatoires, licences, diplômes d’ingénieur et mastères de l’IIT et de l’ISB.',
-      cta: 'Parcourir le catalogue',
-      icon: 'book',
-    },
-    {
-      id: 'orientation',
-      title: 'Orientation intelligente',
-      description:
-        'Obtenez des recommandations académiques personnalisées grâce à l’assistant IA.',
-      cta: 'Démarrer l’orientation',
-      icon: 'graduation-cap',
-    },
-    {
-      id: 'preinscription',
-      title: 'Préinscription',
-      description:
-        'Constituez votre dossier d’admission en ligne et devenez candidat officiel.',
-      cta: 'Ouvrir le formulaire',
-      icon: 'clipboard',
-    },
-  ];
+  /* ── Quick Access Cards (adaptées au catalogue réel et à l'utilisateur connecté) ── */
+  protected readonly quickAccessCards = computed<QuickAccessCard[]>(() => {
+    const total = this.totalFormations();
+    const prof = this.profile();
+    const isStudent = this.userMode() === 'etudiant';
+
+    const formationsDesc =
+      total > 0
+        ? `Explorez les ${total} formation${total > 1 ? 's' : ''} publiée${total > 1 ? 's' : ''} à l’IIT et à l’ISB (prépa, licences, ingénierie, mastères).`
+        : 'Explorez les cycles préparatoires, licences, diplômes d’ingénieur et mastères de l’IIT et de l’ISB.';
+
+    const orientationDesc =
+      isStudent && prof.qcmScore !== null
+        ? `Dernier QCM : ${prof.qcmScore} % (${prof.qcmNiveau || 'Évalué'}). Poursuivez votre orientation avec SmartCampus AI.`
+        : 'Obtenez des recommandations académiques personnalisées grâce à l’assistant IA.';
+
+    const preinscriptionCard: QuickAccessCard =
+      isStudent && prof.hasPreregistration
+        ? {
+            id: 'demandes',
+            title: 'Ma candidature',
+            description: `Votre dossier de préinscription est actuellement « ${prof.preinscriptionStatut || 'En cours'} ». Consultez votre suivi.`,
+            cta: 'Voir mon tableau de bord',
+            icon: 'clipboard',
+          }
+        : {
+            id: 'preinscription',
+            title: 'Préinscription',
+            description:
+              'Constituez votre dossier d’admission en ligne et devenez candidat officiel.',
+            cta: 'Ouvrir le formulaire',
+            icon: 'clipboard',
+          };
+
+    return [
+      {
+        id: 'formations',
+        title: 'Découvrir les formations',
+        description: formationsDesc,
+        cta: 'Parcourir le catalogue',
+        icon: 'book',
+      },
+      {
+        id: 'orientation',
+        title: 'Orientation intelligente',
+        description: orientationDesc,
+        cta: isStudent && prof.qcmScore !== null ? 'Continuer avec l’IA' : 'Démarrer l’orientation',
+        icon: 'graduation-cap',
+      },
+      preinscriptionCard,
+    ];
+  });
 
   /* ── Campus Spotlight Slider ── */
   protected readonly spotlightEvents: SpotlightEvent[] = [
@@ -170,8 +240,8 @@ export class AcceuilComponent implements OnInit, OnDestroy {
     return this.spotlightEvents.length;
   }
 
-  /* ── AI Orientation FAQ ── */
-  protected readonly tracks: OrientationTrack[] = [
+  /* ── AI Orientation FAQ (enrichi en direct par le catalogue PostgreSQL) ── */
+  private readonly baseTracks: Omit<OrientationTrack, 'matchedCount'>[] = [
     {
       id: 'architecture',
       label: 'Architecture',
@@ -188,7 +258,7 @@ export class AcceuilComponent implements OnInit, OnDestroy {
     {
       id: 'ingenierie',
       label: 'Ingénierie',
-      previewBadge: 'Formation Ingénierie · Cycle Ingénieur IIT (3 ans)',
+      previewBadge: 'Formation Ingénierie · Cycle Ingénieur IIT',
       previewQuote:
         'Accrédité EUR-ACE, le Cycle Ingénieur de l’IIT couvre Génie Informatique, Génie Industriel, Génie Civil et Télécommunications, en cours de jour ou de soir.',
       highlightPrograms: ['Génie Informatique EUR-ACE', 'Génie Industriel & Civil'],
@@ -242,25 +312,104 @@ export class AcceuilComponent implements OnInit, OnDestroy {
     },
   ];
 
-  protected selectedTrackId = signal<string>('architecture');
+  protected readonly tracks = computed<OrientationTrack[]>(() => {
+    const formations = this.parcoursList();
+    return this.baseTracks.map((base) => this.enrichTrackWithFormations(base, formations));
+  });
+
+  protected selectedTrackId = signal<string>('ingenierie');
   protected studioImageFailed = false;
 
   protected readonly activeTrack = computed(
     () =>
-      this.tracks.find((track) => track.id === this.selectedTrackId()) ??
-      this.tracks[0],
+      this.tracks().find((track) => track.id === this.selectedTrackId()) ??
+      this.tracks()[0],
   );
 
   /* ── Footer Links ── */
-  protected readonly footerNavLinks: { id: NavSection; label: string }[] = [
-    { id: 'accueil', label: 'Accueil' },
-    { id: 'formations', label: 'Catalogue des formations' },
-    { id: 'orientation', label: 'Orientation intelligente & QCM' },
-    { id: 'preinscription', label: 'Préinscription en ligne' },
-  ];
+  protected readonly footerNavLinks = computed<{ id: NavSection; label: string }[]>(() => {
+    const links: { id: NavSection; label: string }[] = [
+      { id: 'accueil', label: 'Accueil' },
+      { id: 'formations', label: 'Catalogue des formations' },
+      { id: 'orientation', label: 'Orientation intelligente & QCM' },
+      { id: 'preinscription', label: 'Préinscription en ligne' },
+    ];
+    if (this.userMode() === 'etudiant') {
+      links.push({ id: 'demandes', label: 'Mon espace candidat' });
+    }
+    return links;
+  });
 
   ngOnInit(): void {
+    this.orientationService.loadFormations();
+    if (this.authRole() === 'student') {
+      this.orientationService.getMyCandidateProfile().subscribe((me) => {
+        if (me) {
+          this.candidateMe.set(me);
+        }
+      });
+    }
     this.startAutoplay();
+  }
+
+  private buildCategoriesLabel(items: Parcours[], fallback: string): string {
+    if (items.length === 0) return fallback;
+    const uniqueTypes = Array.from(new Set(items.map((p) => p.type)));
+    return uniqueTypes.join(' · ');
+  }
+
+  private matchesTrack(trackId: string, p: Parcours): boolean {
+    switch (trackId) {
+      case 'architecture':
+        return p.type === 'Architecture';
+      case 'ingenierie':
+        return p.type === 'Ingénierie';
+      case 'licence':
+        return p.type === 'Licence';
+      case 'mastere':
+        return p.type === 'Master' || p.type === 'MBA';
+      case 'preparatoire':
+        return p.type === 'Préparatoire';
+      default:
+        return false;
+    }
+  }
+
+  private enrichTrackWithFormations(
+    base: Omit<OrientationTrack, 'matchedCount'>,
+    formations: Parcours[],
+  ): OrientationTrack {
+    const matched = formations.filter((p) => this.matchesTrack(base.id, p));
+    if (matched.length === 0) {
+      return { ...base, matchedCount: 0 };
+    }
+
+    const unis = Array.from(new Set(matched.map((p) => p.universite))).join(' & ');
+    const durations = Array.from(new Set(matched.map((p) => p.duree).filter(Boolean))).join(', ');
+    const countLabel = `${matched.length} programme${matched.length > 1 ? 's' : ''} publié${matched.length > 1 ? 's' : ''}`;
+    const previewBadge = `${base.label} · ${unis}${durations ? ` (${durations})` : ''} · ${countLabel}`;
+
+    const primary = matched[0];
+    const descClean = (primary.description || '').trim();
+    const shortDesc = descClean.length > 180 ? `${descClean.slice(0, 177)}...` : descClean;
+    const tarifNote = primary.tarifMinLabel ? ` Tarif indicatif : ${primary.tarifMinLabel}.` : '';
+    const previewQuote = shortDesc
+      ? `${shortDesc}${tarifNote}`
+      : base.previewQuote;
+
+    const specs = matched.flatMap((p) => p.specialites ?? []);
+    const programHighlights = matched.map((p) =>
+      p.duree ? `${p.nom} (${p.duree})` : p.nom,
+    );
+    const highlightPrograms = Array.from(new Set([...programHighlights, ...specs])).slice(0, 3);
+
+    return {
+      ...base,
+      matchedCount: matched.length,
+      previewBadge,
+      previewQuote,
+      highlightPrograms: highlightPrograms.length > 0 ? highlightPrograms : base.highlightPrograms,
+    };
   }
 
   ngOnDestroy(): void {
@@ -370,6 +519,19 @@ export class AcceuilComponent implements OnInit, OnDestroy {
     this.onOpenAssistant(
       `Je suis intéressé(e) par la formation « ${t.label} » (${t.highlightPrograms.join(', ')}). Peux-tu m’orienter ?`,
     );
+  }
+
+  protected onOpenPortal(portalRole: 'student' | 'enseignant' | 'admin'): void {
+    if (this.authRole() === portalRole) {
+      const targetMap: Record<'student' | 'enseignant' | 'admin', string> = {
+        student: '/student/dashboard',
+        enseignant: '/enseignant/dashboard',
+        admin: '/admin/dashboard',
+      };
+      this.router.navigate([targetMap[portalRole]]);
+      return;
+    }
+    this.router.navigate(['/login']);
   }
 
   protected onOpenAuthModal(): void {

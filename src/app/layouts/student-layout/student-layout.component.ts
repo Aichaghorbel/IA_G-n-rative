@@ -1,5 +1,6 @@
-import { Component, signal, computed, inject } from '@angular/core';
+import { Component, signal, computed, inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { Router, RouterModule, RouterLinkActive, RouterLink, NavigationEnd } from '@angular/router';
 import { filter } from 'rxjs';
 import { LucideAngularModule } from 'lucide-angular';
@@ -10,7 +11,7 @@ import { ChatbotFabComponent } from '../../components/chatbot-fab/chatbot-fab.co
 @Component({
   selector: 'app-student-layout',
   standalone: true,
-  imports: [CommonModule, RouterModule, RouterLinkActive, RouterLink, LucideAngularModule, ChatbotFabComponent],
+  imports: [CommonModule, FormsModule, RouterModule, RouterLinkActive, RouterLink, LucideAngularModule, ChatbotFabComponent],
   templateUrl: './student-layout.component.html',
   styles: [`
     .active-link {
@@ -18,7 +19,7 @@ import { ChatbotFabComponent } from '../../components/chatbot-fab/chatbot-fab.co
     }
   `]
 })
-export class StudentLayoutComponent {
+export class StudentLayoutComponent implements OnInit {
   private authService = inject(AuthService);
   private orientationService = inject(OrientationService);
   private router = inject(Router);
@@ -29,6 +30,11 @@ export class StudentLayoutComponent {
   isNotifsOpen = signal<boolean>(false);
 
   selectedEntretienModal = this.orientationService.selectedEntretienModal;
+  isRescheduling = signal<boolean>(false);
+  isResponding = signal<boolean>(false);
+  proposedDate = '';
+  rescheduleMotif = '';
+  responseFeedback = signal<string | null>(null);
 
   currentUrl = signal<string>(this.router.url);
   isFullWidth = computed(() => {
@@ -51,6 +57,10 @@ export class StudentLayoutComponent {
     });
   }
 
+  ngOnInit(): void {
+    this.orientationService.loadStudentData();
+  }
+
   initials() {
     const u = this.user();
     if (!u || !u.name) return 'U';
@@ -70,6 +80,7 @@ export class StudentLayoutComponent {
     this.isNotifsOpen.update(v => !v);
     this.isProfileOpen.set(false);
     if (this.isNotifsOpen()) {
+      this.orientationService.loadStudentData();
       this.orientationService.marquerToutesNotifsLues();
     }
   }
@@ -95,7 +106,49 @@ export class StudentLayoutComponent {
   }
 
   fermerModalEntretien() {
+    this.isRescheduling.set(false);
+    this.proposedDate = '';
+    this.rescheduleMotif = '';
+    this.responseFeedback.set(null);
     this.orientationService.fermerModalEntretien();
+  }
+
+  confirmerEntretien() {
+    const ent = this.selectedEntretienModal();
+    if (!ent) return;
+    this.isResponding.set(true);
+    this.orientationService.respondToAppointment(ent.id, 'confirm').subscribe(res => {
+      this.isResponding.set(false);
+      if (res) {
+        this.isRescheduling.set(false);
+        this.responseFeedback.set('Votre présence à l’entretien a été confirmée. L’enseignant a été notifié.');
+      }
+    });
+  }
+
+  ouvrirReportEntretien() {
+    this.isRescheduling.set(true);
+    this.responseFeedback.set(null);
+  }
+
+  envoyerDemandeReport() {
+    const ent = this.selectedEntretienModal();
+    if (!ent) return;
+    this.isResponding.set(true);
+    this.orientationService.respondToAppointment(
+      ent.id,
+      'reschedule',
+      this.proposedDate.trim(),
+      this.rescheduleMotif.trim()
+    ).subscribe(res => {
+      this.isResponding.set(false);
+      if (res) {
+        this.isRescheduling.set(false);
+        this.proposedDate = '';
+        this.rescheduleMotif = '';
+        this.responseFeedback.set('Votre demande de report a été envoyée à l’enseignant.');
+      }
+    });
   }
 
   handleLogout() {

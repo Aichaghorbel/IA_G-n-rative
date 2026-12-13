@@ -60,7 +60,7 @@
       <div>
         <h1 class="text-3xl font-bold text-slate-900">{{ profileData().prenom }} {{ profileData().nom }}</h1>
         <p class="text-slate-500 mt-1 text-lg">
-          N° étudiant : {{ studentId }} · 2ème année {{ profileData().desiredDiploma }}
+          N° candidat : {{ studentId }} · {{ profileData().level ? ('Niveau ' + profileData().level + ' · ') : '' }}{{ profileData().desiredDiploma || profileData().university || 'SmartCampus' }}
         </p>
         <div class="flex flex-wrap gap-2 mt-4">
           <span

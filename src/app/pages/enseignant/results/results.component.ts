@@ -1,4 +1,4 @@
-import { Component, signal, computed, inject } from '@angular/core';
+import { Component, signal, computed, inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule } from 'lucide-angular';
@@ -27,11 +27,20 @@ import { AuthService } from '../../../services/auth.service';
     ])
   ]
 })
-export class ResultsComponent {
+export class ResultsComponent implements OnInit {
   private orientationService = inject(OrientationService);
   private authService = inject(AuthService);
 
-  candidats = this.orientationService.candidats;
+  ngOnInit(): void {
+    this.orientationService.getQcmResults().subscribe(items => {
+      if (items !== null) {
+        this.qcmCandidats.set(items);
+      }
+    });
+  }
+
+  qcmCandidats = signal<CandidatOrientation[]>([]);
+  candidats = this.qcmCandidats;
   optionLetters = ['A', 'B', 'C', 'D'];
 
   // Université de l'enseignant connecté (IIT ou ISB)
@@ -40,9 +49,10 @@ export class ResultsComponent {
   );
 
   modules = computed(() => this.orientationService.getModulesForUniversite(this.teacherUni()));
+  dbQuestions = signal<QuestionQCM[] | null>(null);
+  dbAnswers = signal<Record<number, number> | null>(null);
   modalQuestions = computed(() => {
-    const c = this.selectedCandidat();
-    return this.orientationService.getQuestionsForUniversite(c?.universiteSouhaitee || this.teacherUni());
+    return this.dbQuestions() || [];
   });
 
   // Search & Filters
@@ -136,11 +146,21 @@ export class ResultsComponent {
 
   openQcmModal(candidat: CandidatOrientation) {
     if (!candidat.qcmPasse) return;
+    this.dbQuestions.set(null);
+    this.dbAnswers.set(null);
     this.selectedCandidat.set(candidat);
+    this.orientationService.getCandidateQcmDetail(candidat.id).subscribe(res => {
+      if (res && this.selectedCandidat()?.id === candidat.id) {
+        this.dbQuestions.set(res.questions);
+        this.dbAnswers.set(res.answers);
+      }
+    });
   }
 
   closeQcmModal() {
     this.selectedCandidat.set(null);
+    this.dbQuestions.set(null);
+    this.dbAnswers.set(null);
   }
 
   getScoreColorClass(score?: number): { bar: string; text: string; badge: string } {
@@ -157,11 +177,16 @@ export class ResultsComponent {
   }
 
   private getQuestionsForCandidate(c: CandidatOrientation | null): QuestionQCM[] {
-    return this.orientationService.getQuestionsForUniversite(c?.universiteSouhaitee || 'IIT');
+    if (this.selectedCandidat()?.id === c?.id && this.dbQuestions()) {
+      return this.dbQuestions()!;
+    }
+    return [];
   }
 
   getStudentAnswers(c: CandidatOrientation | null): Record<number, number> {
     if (!c) return {};
+    const fromDbAns = this.dbAnswers();
+    if (fromDbAns && this.selectedCandidat()?.id === c.id) return fromDbAns;
     if (c.reponsesQcm) return c.reponsesQcm;
 
     const questions = this.getQuestionsForCandidate(c);

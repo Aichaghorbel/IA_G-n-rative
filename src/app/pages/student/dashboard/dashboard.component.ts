@@ -54,74 +54,54 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
   chartTab = signal<'semaine' | 'mois'>('semaine');
   private chart: Chart | null = null;
   
-  weeklyData = [
-    { day: 'Lun', messages: 18, activite: 45 },
-    { day: 'Mar', messages: 25, activite: 62 },
-    { day: 'Mer', messages: 12, activite: 35 },
-    { day: 'Jeu', messages: 30, activite: 78 },
-    { day: 'Ven', messages: 22, activite: 55 },
-    { day: 'Sam', messages: 8, activite: 20 },
-    { day: 'Dim', messages: 15, activite: 40 }
-  ];
+  weeklyData = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'].map(day => ({ day, messages: 0, activite: 0 }));
 
-  monthlyData = [
-    { day: 'Jan', messages: 120, activite: 350 },
-    { day: 'Fév', messages: 150, activite: 420 },
-    { day: 'Mar', messages: 180, activite: 510 },
-    { day: 'Avr', messages: 140, activite: 390 },
-    { day: 'Mai', messages: 210, activite: 580 },
-    { day: 'Juin', messages: 250, activite: 650 },
-    { day: 'Juil', messages: 280, activite: 720 },
-    { day: 'Août', messages: 100, activite: 290 },
-    { day: 'Sep', messages: 320, activite: 810 },
-    { day: 'Oct', messages: 350, activite: 880 },
-    { day: 'Nov', messages: 310, activite: 840 },
-    { day: 'Déc', messages: 400, activite: 950 }
-  ];
+  monthlyData = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin', 'Juil', 'Août', 'Sep', 'Oct', 'Nov', 'Déc'].map(day => ({
+    day,
+    messages: 0,
+    activite: 0
+  }));
 
   activityData = this.weeklyData;
 
-  recentActivity = [
-    { id: 1, action: 'A posé une question au Chatbot IA SmartCampus', time: 'Il y a 2 heures', type: 'chat' },
-    { id: 2, action: 'A complété le QCM adaptatif d’orientation', time: 'Hier à 14:30', type: 'qcm' },
-    { id: 3, action: 'A consulté le catalogue des formations IIT & ISB', time: 'Hier à 10:15', type: 'doc' },
-    { id: 4, action: 'A mis à jour son dossier de préinscription', time: 'Il y a 3 jours', type: 'profile' },
-    { id: 5, action: 'Entretien pédagogique planifié', time: 'Il y a 4 jours', type: 'rdv' }
-  ];
+  recentActivity: Array<{ id: number; action: string; time: string; type: string }> = [];
 
-  favoriteMessages = [
-    { id: 1, text: 'Le Cycle Préparatoire Intégré de l’IIT (2 ans) donne accès direct au Cycle Ingénieur sans concours externe.', source: 'SmartCampus AI', time: 'Il y a 2h' },
-    { id: 2, text: 'La Licence Business Intelligence de l’ISB combine gestion, data analytics et parcours bilingue.', source: 'SmartCampus AI', time: 'Hier' },
-    { id: 3, text: 'Votre entretien d’orientation permet de valider votre choix de filière avec un enseignant conseiller.', source: 'SmartCampus AI', time: 'Il y a 2j' },
-    { id: 4, text: 'Les dossiers de préinscription IIT & ISB sont suivis en temps réel depuis votre tableau de bord.', source: 'SmartCampus AI', time: 'Il y a 3j' }
-  ];
+  favoriteMessages: Array<{ id: number; text: string; source: string; time: string }> = [];
 
   progressionData = [
-    { name: 'Questions IA', value: 18 },
-    { name: 'Parcours consultés', value: 6 },
-    { name: 'QCM & Tests', value: 4 }
+    { name: 'Conversations IA', value: 0 },
+    { name: 'Recommandations', value: 0 },
+    { name: 'QCM', value: 0 },
+    { name: 'Entretiens', value: 0 }
   ];
 
   progressionTab = signal<'bar' | 'pie'>('pie');
   private progChart: Chart | null = null;
-  private PROGRESSION_COLORS = ['#1d4b99', '#8db2edff', '#bdd9f4ff'];
+  private PROGRESSION_COLORS = ['#1d4b99', '#5a8dee', '#8db2edff', '#bdd9f4ff'];
 
   ngOnInit() {
+    this.orientationService.loadStudentData();
     this.dashboardService.getStudentDashboard().subscribe(data => {
       if (data) {
         if (data.weeklyData) {
           this.weeklyData = data.weeklyData.map((w: any) => ({ day: w.name, messages: w.messages, activite: w.activite }));
+          if (this.chartTab() === 'semaine') {
+            this.activityData = this.weeklyData;
+          }
         }
         if (data.monthlyData) {
           this.monthlyData = data.monthlyData.map((m: any) => ({ day: m.name, messages: m.messages, activite: m.activite }));
+          if (this.chartTab() === 'mois') {
+            this.activityData = this.monthlyData;
+          }
         }
         if (data.progressionData) {
           this.progressionData = data.progressionData;
         }
-        if (data.recentActivity && data.recentActivity.length > 0) {
+        if (data.recentActivity) {
           this.recentActivity = data.recentActivity;
         }
-        if (data.favoriteMessages && data.favoriteMessages.length > 0) {
+        if (data.favoriteMessages) {
           this.favoriteMessages = data.favoriteMessages;
         }
         this.renderChart();
@@ -283,7 +263,7 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
               display: true,
               color: '#94a3b8',
               font: { size: 12 },
-              stepSize: 35
+              precision: 0
             }
           }
         } : {

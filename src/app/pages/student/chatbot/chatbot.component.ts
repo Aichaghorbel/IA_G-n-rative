@@ -111,6 +111,7 @@ export class ChatbotComponent implements AfterViewChecked, AfterViewInit {
   }
 
   ngAfterViewInit() {
+    this.chatbotService.loadConversations();
     const keepSession = this.route.snapshot.queryParamMap.get('keepSession') === '1';
     if (this.isVisitorMode() && !keepSession) {
       this.chatbotService.startNewConversation();

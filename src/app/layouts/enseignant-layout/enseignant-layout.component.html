@@ -33,8 +33,52 @@
         </a>
       </nav>
 
-      <!-- Right - Avatar + Mobile menu -->
+      <!-- Right - Notifications + Avatar + Mobile menu -->
       <div class="flex items-center space-x-3">
+        <!-- Notifications Bell -->
+        <div class="relative">
+          <button
+            (click)="toggleNotifs()"
+            title="Notifications"
+            class="relative p-2 text-slate-500 hover:text-[#1d4b99] hover:bg-slate-100 rounded-full transition-colors"
+          >
+            <lucide-icon name="bell" class="w-5 h-5"></lucide-icon>
+            <span
+              *ngIf="unreadCount() > 0"
+              class="absolute top-1 right-1 min-w-[16px] h-4 px-1 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center"
+            >
+              {{ unreadCount() }}
+            </span>
+          </button>
+
+          <div *ngIf="isNotifsOpen()"
+            class="absolute right-0 top-full mt-2 w-80 bg-white rounded-xl shadow-xl border border-slate-200 overflow-hidden z-50">
+            <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+              <span class="text-xs font-bold text-slate-800 uppercase tracking-wide">Notifications</span>
+              <span class="text-[11px] text-slate-500">{{ notifications().length }} au total</span>
+            </div>
+            <div class="max-h-80 overflow-y-auto divide-y divide-slate-100">
+              <button *ngFor="let n of notifications()" type="button" (click)="handleNotifClick(n)"
+                class="w-full text-left px-4 py-3 hover:bg-slate-50 transition-colors flex items-start gap-2.5"
+                [ngClass]="{ 'bg-blue-50/40': !n.lue }">
+                <div class="p-1.5 rounded-lg shrink-0 mt-0.5"
+                  [ngClass]="n.titre.toLowerCase().includes('report') ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'">
+                  <lucide-icon [name]="n.titre.toLowerCase().includes('report') ? 'calendar' : 'check-circle'" class="w-4 h-4"></lucide-icon>
+                </div>
+                <div class="min-w-0 flex-1">
+                  <p class="text-xs font-bold text-slate-800">{{ n.titre }}</p>
+                  <p class="text-[11px] text-slate-600 mt-0.5 leading-snug">{{ n.message }}</p>
+                  <p class="text-[10px] text-slate-400 mt-1">{{ n.date }}</p>
+                </div>
+              </button>
+              <div *ngIf="notifications().length === 0" class="px-4 py-6 text-center text-xs text-slate-400">
+                Aucune notification pour le moment.
+              </div>
+            </div>
+          </div>
+          <div *ngIf="isNotifsOpen()" (click)="toggleNotifs()" class="fixed inset-0 z-40 bg-transparent"></div>
+        </div>
+
         <!-- Profile dropdown -->
         <div class="relative flex items-center">
           <span class="hidden md:block text-sm font-medium text-slate-700 mr-3">

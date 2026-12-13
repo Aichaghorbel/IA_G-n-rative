@@ -309,12 +309,13 @@
                     <span class="font-medium text-slate-900">{{ selectedCandidat()?.bac || 'Non renseigné' }}</span>
                   </div>
                   <div class="px-5 py-3 flex justify-between">
-                    <span class="text-slate-500">Université Souhaitée</span>
+                    <span class="text-slate-500">Université </span>
                     <span class="font-bold text-[#1d4b99]">{{ selectedCandidat()?.universiteSouhaitee }}</span>
                   </div>
                   <div class="px-5 py-3 flex justify-between">
-                    <span class="text-slate-500">Filière Souhaitée</span>
-                    <span class="font-medium text-slate-900">{{ selectedCandidat()?.filiereSouhaitee }}</span>
+                    <span class="text-slate-500">Orientation Finale</span>
+                    <span class="font-medium text-slate-900">{{ selectedCandidat()?.orientationValidee || 'En attente'
+                      }}</span>
                   </div>
 
                 </div>

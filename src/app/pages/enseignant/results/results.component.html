@@ -17,7 +17,7 @@
     <div class="relative flex-1">
       <lucide-icon name="search"
         class="w-5 h-5 absolute left-2 top-1/2 transform -translate-y-1/2 text-slate-400"></lucide-icon>
-      <input type="text" placeholder="Rechercher par candidat, email, filière, baccalauréat..."
+      <input type="text" placeholder="Rechercher"
         [ngModel]="searchQuery()" (ngModelChange)="searchQuery.set($event); currentPage.set(1)"
         [style.paddingLeft]="'3rem'"
         class="w-full pr-4 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-1 focus:ring-[#1d4b99] focus:border-[#1d4b99] outline-none" />
@@ -63,7 +63,8 @@
             <th class="px-6 py-4 font-medium">Candidat</th>
             <!-- <th class="px-6 py-4 font-medium">Parcours souhaité</th> -->
             <th class="px-6 py-4 font-medium">Score QCM</th>
-            <th *ngFor="let m of modules()" class="px-4 py-4 font-medium text-center whitespace-nowrap">{{ m.label }}</th>
+            <th class="px-6 py-4 font-medium">Diplôme souhaité</th>
+            <th class="px-6 py-4 font-medium">Recommandation IA</th>
             <th class="px-6 py-4 font-medium">Niveau</th>
             <th class="px-6 py-4 font-medium ">Date de passation</th>
             <th class="px-6 py-4 font-medium text-center">Action</th>
@@ -105,9 +106,18 @@
               </div>
             </td>
 
-            <!-- Notes par module (texte simple sur les 5 questions) -->
-            <td *ngFor="let m of modules()" class="px-4 py-4 text-center whitespace-nowrap text-xs font-medium text-slate-700">
-              {{ getModuleScoreText(c, m.key) }}
+            <!-- Diplôme souhaité -->
+            <td class="px-6 py-4 text-xs font-medium text-slate-700 max-w-[220px] truncate" [title]="c.filiereSouhaitee">
+              {{ c.filiereSouhaitee || '—' }}
+            </td>
+
+            <!-- Recommandation IA -->
+            <td class="px-6 py-4 text-xs text-slate-600 max-w-[240px]">
+              <span *ngIf="c.recommandationIA" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 text-[#1d4b99] border border-blue-100 font-medium truncate max-w-[220px]" [title]="c.recommandationIA">
+                <lucide-icon name="sparkles" class="w-3.5 h-3.5 shrink-0"></lucide-icon>
+                <span class="truncate">{{ c.recommandationIA }}</span>
+              </span>
+              <span *ngIf="!c.recommandationIA" class="text-slate-400 italic">En attente</span>
             </td>
 
             <!-- Niveau -->
@@ -115,7 +125,7 @@
               <span *ngIf="c.qcmPasse"
                 class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold border"
                 [ngClass]="getScoreColorClass(c.scoreQcm).badge">
-                {{ getNiveauLabel(c.scoreQcm) }}
+                {{ c.niveauQcm || getNiveauLabel(c.scoreQcm) }}
               </span>
               <span *ngIf="!c.qcmPasse"
                 class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-500 border border-slate-200">
@@ -141,7 +151,7 @@
 
           </tr>
           <tr *ngIf="paginatedCandidats().length === 0">
-            <td [attr.colspan]="modules().length + 5" class="px-6 py-12 text-center text-slate-500 italic bg-slate-50/50">
+            <td colspan="7" class="px-6 py-12 text-center text-slate-500 italic bg-slate-50/50">
               Aucun résultat trouvé avec ces critères de recherche.
             </td>
           </tr>
@@ -205,6 +215,11 @@
         <div class="p-6 overflow-y-auto space-y-5 bg-slate-50/40">
 
        
+          <div *ngIf="modalQuestions().length === 0"
+            class="bg-white rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">
+            Aucune question enregistrée en base pour ce QCM.
+          </div>
+
           <!-- Questions Loop -->
           <div *ngFor="let q of modalQuestions(); let qIdx = index"
             class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">

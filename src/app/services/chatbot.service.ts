@@ -1,4 +1,7 @@
-import { Injectable, signal, computed } from '@angular/core';
+import { Injectable, signal, computed, inject } from '@angular/core';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { Observable, catchError, map, of, switchMap } from 'rxjs';
+import { environment } from '../../environments/environment';
 
 /* ─── Types ─────────────────────────────────────────────────────────────── */
 export type MessageType = 'normal' | 'question' | 'resume' | 'form';
@@ -13,6 +16,11 @@ export interface FormField {
   required?: boolean;
 }
 
+export interface MessageSource {
+  title: string;
+  page?: number | string | null;
+}
+
 export interface Message {
   id: string;
   text: string;
@@ -20,6 +28,7 @@ export interface Message {
   timestamp: Date;
   type?: MessageType;
   source?: string;
+  sources?: MessageSource[];
   suggestions?: string[];
   formType?: FormType;
   formFields?: FormField[];
@@ -37,15 +46,20 @@ export interface Conversation {
 
 /* ─── Pure helpers ──────────────────────────────────────────────────────── */
 export function getSuggestions(type: MessageType): string[] {
-  if (type === 'question' || type === 'form')
-    return ['Quels documents fournir ?', 'Quelles sont les dates limites ?', 'Qui contacter ?'];
-  return ['Aide avec mes devoirs', 'Question administrative', 'Résumer un document'];
+  if (type === 'question' || type === 'form') {
+    return [
+      "Quelles sont les conditions d'admission en Cycle Ingénieur ?",
+      "Quels sont les frais de scolarité à l'IIT ?",
+      "Quelles formations propose l'ISB ?"
+    ];
+  }
+  return ['Parcours Génie Informatique IIT', 'Prérequis Master / MBA ISB', 'Résumer un document'];
 }
 
 export function getSource(type: MessageType): string {
-  if (type === 'question' || type === 'form') return 'Source : Règlement intérieur, Art. 15';
-  if (type === 'resume') return "Source : Guide de l'étudiant, p. 42";
-  return 'Source : Base de connaissances UniHelp';
+  if (type === 'question' || type === 'form') return 'Source : Catalogue officiel IIT / ISB';
+  if (type === 'resume') return 'Source : Documents officiels SmartCampus';
+  return 'Source : Base documentaire SmartCampus AI';
 }
 
 export function getFormFields(type: FormType): FormField[] {
@@ -155,10 +169,98 @@ const MOCK_HISTORY: Conversation[] = [
   providedIn: 'root'
 })
 export class ChatbotService {
-  conversations = signal<Conversation[]>(MOCK_HISTORY);
+  private http = inject(HttpClient);
+  private readonly apiV1 = `${environment.apiUrl}/v1`;
+  private readonly VISITOR_TOKEN_KEY = 'smartcampus_visitor_token';
+
+  conversations = signal<Conversation[]>([]);
   activeConvId = signal<string | null>(null);
   isTyping = signal<boolean>(false);
   searchQuery = signal<string>('');
+
+  private hasRealUserToken(): boolean {
+    const userToken = localStorage.getItem('unihelp_token');
+    return !!userToken && !userToken.startsWith('static-token-');
+  }
+
+  private getToken(): string | null {
+    if (this.hasRealUserToken()) {
+      return localStorage.getItem('unihelp_token');
+    }
+    return localStorage.getItem(this.VISITOR_TOKEN_KEY);
+  }
+
+  private getAuthHeaders(tokenOverride?: string | null): HttpHeaders {
+    const token = tokenOverride ?? this.getToken();
+    if (!token) return new HttpHeaders();
+    if (this.hasRealUserToken() && token === localStorage.getItem('unihelp_token')) {
+      return new HttpHeaders({ Authorization: `Bearer ${token}` });
+    }
+    return new HttpHeaders({ 'X-Session-Token': token });
+  }
+
+  private ensureSessionToken(): Observable<string | null> {
+    const existing = this.getToken();
+    if (existing) return of(existing);
+
+    return this.http.post<{ session_id: string; session_token: string }>(
+      `${this.apiV1}/auth/sessions/anonymous`,
+      {}
+    ).pipe(
+      map(res => {
+        if (res?.session_token) {
+          localStorage.setItem(this.VISITOR_TOKEN_KEY, res.session_token);
+          return res.session_token;
+        }
+        return null;
+      }),
+      catchError(() => of(null))
+    );
+  }
+
+  private parseBackendDate(isoDate?: string): Date {
+    if (!isoDate) return new Date();
+    const hasTz = /[zZ]$|[+-]\d{2}:?\d{2}$/.test(isoDate);
+    return new Date(hasTz ? isoDate : `${isoDate}Z`);
+  }
+
+  private formatConvDate(isoDate?: string): string {
+    if (!isoDate) return "Aujourd'hui";
+    const d = new Date(isoDate);
+    const today = new Date();
+    const yesterday = new Date();
+    yesterday.setDate(today.getDate() - 1);
+    if (d.toDateString() === today.toDateString()) return "Aujourd'hui";
+    if (d.toDateString() === yesterday.toDateString()) return 'Hier';
+    return d.toLocaleDateString('fr-FR');
+  }
+
+  loadConversations(): void {
+    this.ensureSessionToken().pipe(
+      switchMap(token => {
+        if (!token) return of(null);
+        return this.http.get<any[]>(`${this.apiV1}/conversations`, {
+          headers: this.getAuthHeaders(token)
+        }).pipe(catchError(() => of(null)));
+      })
+    ).subscribe(items => {
+      if (items !== null) {
+        const mapped: Conversation[] = items.map(c => ({
+          id: String(c.conversation_id),
+          title: c.titre || `Conversation #${c.conversation_id}`,
+          date: this.formatConvDate(c.created_at),
+          messages: (c.messages || []).map((m: any) => ({
+            id: String(m.id),
+            text: m.content,
+            sender: m.role === 'user' ? 'user' : 'ai',
+            timestamp: m.created_at ? new Date(m.created_at) : new Date(),
+            source: m.sources?.length ? `Source : ${m.sources.map((s: any) => s.title).join(', ')}` : undefined
+          }))
+        }));
+        this.conversations.set(mapped);
+      }
+    });
+  }
 
   /* ── Computed state ── */
   activeConversation = computed(() =>
@@ -195,11 +297,41 @@ export class ChatbotService {
 
   setActiveConv(id: string) {
     this.activeConvId.set(id);
+    const existing = this.conversations().find(c => c.id === id);
+    if (/^\d+$/.test(id) && (!existing || existing.messages.length === 0)) {
+      this.http.get<any>(`${this.apiV1}/conversations/${id}`, {
+        headers: this.getAuthHeaders()
+      }).pipe(catchError(() => of(null))).subscribe(conv => {
+        if (conv && conv.messages) {
+          const loadedMsgs: Message[] = conv.messages.map((m: any) => {
+            const sources = this.mapSources(m.sources);
+            return {
+              id: String(m.id),
+              text: m.content,
+              sender: m.role === 'user' ? 'user' : 'ai',
+              timestamp: m.created_at ? new Date(m.created_at) : new Date(),
+              sources,
+              source: sources.length
+                ? `Source : ${sources.map(s => s.page != null && s.page !== '' ? `${s.title} (p. ${s.page})` : s.title).join(', ')}`
+                : undefined
+            };
+          });
+          this.conversations.update(list =>
+            list.map(c => c.id === id ? { ...c, messages: loadedMsgs } : c)
+          );
+        }
+      });
+    }
   }
 
   deleteConversation(id: string) {
     this.conversations.update(list => list.filter(c => c.id !== id));
     if (this.activeConvId() === id) this.activeConvId.set(null);
+    if (/^\d+$/.test(id)) {
+      this.http.delete(`${this.apiV1}/conversations/${id}`, {
+        headers: this.getAuthHeaders()
+      }).pipe(catchError(() => of(null))).subscribe();
+    }
   }
 
   toggleFavorite(id: string) {
@@ -233,34 +365,152 @@ export class ChatbotService {
   sendMessage(text: string) {
     if (!text.trim()) return;
 
+    const cleanText = text.trim();
     const userMsg: Message = {
       id: Date.now().toString(),
-      text: text.trim(),
+      text: cleanText,
       sender: 'user',
       timestamp: new Date(),
     };
 
-    let currentConvId = this.activeConvId();
+    const formType = this.detectFormType(cleanText);
+    if (formType) {
+      let currentConvId = this.activeConvId();
+      if (!currentConvId) {
+        const newConv: Conversation = {
+          id: 'local-' + Date.now(),
+          title: cleanText.substring(0, 30) + (cleanText.length > 30 ? '...' : ''),
+          date: "Aujourd'hui",
+          messages: [userMsg],
+        };
+        this.conversations.update(list => [newConv, ...list]);
+        this.activeConvId.set(newConv.id);
+        currentConvId = newConv.id;
+      } else {
+        this.addMessageToConv(currentConvId, userMsg);
+      }
+      this.triggerLocalFallback(currentConvId, cleanText);
+      return;
+    }
 
+    let currentConvId = this.activeConvId();
     if (!currentConvId) {
+      const tempId = 'temp-' + Date.now();
       const newConv: Conversation = {
-        id: Date.now().toString(),
-        title: text.trim().substring(0, 30) + (text.trim().length > 30 ? '...' : ''),
+        id: tempId,
+        title: cleanText.substring(0, 30) + (cleanText.length > 30 ? '...' : ''),
         date: "Aujourd'hui",
         messages: [userMsg],
       };
       this.conversations.update(list => [newConv, ...list]);
-      this.activeConvId.set(newConv.id);
-      currentConvId = newConv.id;
+      this.activeConvId.set(tempId);
+      currentConvId = tempId;
     } else {
       this.addMessageToConv(currentConvId, userMsg);
     }
 
     this.isTyping.set(true);
 
+    this.askBackend(currentConvId, cleanText, (resolvedConvId, err) => {
+      const detail = err?.error?.error?.message || err?.message || 'Backend ou LLM indisponible.';
+      this.addMessageToConv(resolvedConvId, {
+        id: (Date.now() + 1).toString(),
+        text: `Impossible d'obtenir une réponse vérifiée du backend (${detail}).`,
+        sender: 'ai',
+        timestamp: new Date(),
+        type: 'normal',
+        source: 'Erreur backend',
+      });
+      this.isTyping.set(false);
+    });
+  }
+
+  private askBackend(
+    convIdInitial: string,
+    cleanText: string,
+    onFailure: (resolvedConvId: string, err: any) => void
+  ) {
+    const convRef = { id: convIdInitial };
+    let lastError: any = null;
+    const sendWithToken = (tok: string): Observable<any> => {
+      const headers = this.getAuthHeaders(tok);
+      const ensureConv$ = /^\d+$/.test(convRef.id)
+        ? of(Number(convRef.id))
+        : this.http.post<any>(`${this.apiV1}/conversations`, {}, { headers }).pipe(
+            map(conv => {
+              const realId = String(conv.conversation_id);
+              this.conversations.update(list =>
+                list.map(c => c.id === convRef.id ? { ...c, id: realId } : c)
+              );
+              if (this.activeConvId() === convRef.id) {
+                this.activeConvId.set(realId);
+              }
+              convRef.id = realId;
+              return conv.conversation_id as number;
+            })
+          );
+
+      return ensureConv$.pipe(
+        switchMap(convId =>
+          this.http.post<any>(`${this.apiV1}/conversations/${convId}/messages`, { message: cleanText }, { headers })
+        )
+      );
+    };
+
+    this.ensureSessionToken().pipe(
+      switchMap(token => token ? sendWithToken(token) : of(null)),
+      catchError(err => {
+        lastError = err;
+        if ((err?.status === 401 || err?.status === 403 || err?.status === 404) && !this.hasRealUserToken()) {
+          localStorage.removeItem(this.VISITOR_TOKEN_KEY);
+          if (!/^\d+$/.test(convRef.id) || err?.status === 401 || err?.status === 403) {
+            return this.ensureSessionToken().pipe(
+              switchMap(fresh => fresh ? sendWithToken(fresh) : of(null)),
+              catchError(retryErr => {
+                lastError = retryErr;
+                return of(null);
+              })
+            );
+          }
+        }
+        return of(null);
+      })
+    ).subscribe(res => {
+      if (res && res.response) {
+        const sources = this.mapSources(res.sources);
+        const modelTag = res.metadata?.model ? ` [${res.metadata.model}]` : '';
+        const aiMsg: Message = {
+          id: String(res.message_id || Date.now() + 1),
+          text: res.response,
+          sender: 'ai',
+          timestamp: res.created_at ? this.parseBackendDate(res.created_at) : new Date(),
+          type: 'question',
+          sources,
+          source: sources.length
+            ? `Sources vérifiées : ${sources.map(s => s.page != null && s.page !== '' ? `${s.title} (p. ${s.page})` : s.title).join(' | ')}${modelTag}`
+            : `SmartCampus AI${modelTag}`,
+          suggestions: getSuggestions('question'),
+        };
+        this.addMessageToConv(convRef.id, aiMsg);
+        this.isTyping.set(false);
+      } else {
+        onFailure(convRef.id, lastError);
+      }
+    });
+  }
+
+  private mapSources(rawSources: any): MessageSource[] {
+    if (!Array.isArray(rawSources)) return [];
+    return rawSources
+      .filter((s: any) => s && s.title)
+      .map((s: any) => ({ title: String(s.title), page: s.page ?? null }));
+  }
+
+  private triggerLocalFallback(convId: string, userText: string) {
+    this.isTyping.set(true);
     setTimeout(() => {
-      const formType = this.detectFormType(userMsg.text);
-      const detectedType: MessageType = formType ? 'form' : this.detectType(userMsg.text);
+      const formType = this.detectFormType(userText);
+      const detectedType: MessageType = formType ? 'form' : this.detectType(userText);
 
       let aiText = '';
       let fields: FormField[] | undefined;
@@ -289,14 +539,15 @@ export class ChatbotService {
         formData: fields ? {} : undefined,
       };
 
-      this.addMessageToConv(currentConvId!, aiMsg);
+      this.addMessageToConv(convId, aiMsg);
       this.isTyping.set(false);
     }, 300);
   }
 
   submitEdit(msgId: string, text: string) {
     const activeId = this.activeConvId();
-    if (!activeId || !text.trim()) return;
+    const trimmed = text.trim();
+    if (!activeId || !trimmed) return;
 
     this.conversations.update(list =>
       list.map(c => {
@@ -304,135 +555,75 @@ export class ChatbotService {
         const msgIndex = c.messages.findIndex(m => m.id === msgId);
         if (msgIndex === -1) return c;
 
-        const updatedMessage = { ...c.messages[msgIndex], text: text.trim() };
+        const updatedMessage = { ...c.messages[msgIndex], text: trimmed };
         const updatedMessages = [...c.messages.slice(0, msgIndex), updatedMessage];
 
         return { ...c, messages: updatedMessages };
       })
     );
 
+    const formType = this.detectFormType(trimmed);
+    if (formType) {
+      this.triggerLocalFallback(activeId, trimmed);
+      return;
+    }
+
     this.isTyping.set(true);
-
-    setTimeout(() => {
-      const messages = this.messages();
-      const lastUserMsg = messages[messages.length - 1];
-      
-      const formType = this.detectFormType(lastUserMsg.text);
-      const detectedType: MessageType = formType ? 'form' : this.detectType(lastUserMsg.text);
-
-      let aiText = '';
-      let fields: FormField[] | undefined;
-
-      if (detectedType === 'form' && formType) {
-        aiText = "J'ai détecté que vous souhaitez effectuer une démarche administrative. Veuillez remplir le formulaire ci-dessous pour que je puisse générer votre document :";
-        fields = getFormFields(formType);
-      } else if (detectedType === 'resume') {
-        aiText = "Voici un résumé basé sur votre demande. Ce document aborde les points clés suivants :\n\n1. Introduction au concept principal\n2. Développement des idées et arguments\n3. Conclusion et perspectives d'application";
-      } else if (detectedType === 'question') {
-        aiText = 'Pour répondre à votre question, la procédure habituelle consiste à vérifier vos documents sur le portail étudiant, puis à les soumettre via la section dédiée avant la date limite indiquée.';
-      } else {
-        aiText = 'Je comprends votre demande. Comment puis-je vous aider davantage avec vos études ou vos démarches administratives ?';
-      }
-
-      const aiMsg: Message = {
+    this.askBackend(activeId, trimmed, (resolvedConvId, err) => {
+      const detail = err?.error?.error?.message || err?.message || 'Backend ou LLM indisponible.';
+      this.addMessageToConv(resolvedConvId, {
         id: Date.now().toString(),
-        text: aiText,
+        text: `Impossible de régénérer la réponse (${detail}).`,
         sender: 'ai',
         timestamp: new Date(),
-        type: detectedType,
-        source: getSource(detectedType),
-        suggestions: detectedType !== 'form' ? getSuggestions(detectedType) : undefined,
-        formType: formType || undefined,
-        formFields: fields,
-        formData: fields ? {} : undefined,
-      };
-
-      this.addMessageToConv(activeId, aiMsg);
+        type: 'normal',
+        source: 'Erreur backend',
+      });
       this.isTyping.set(false);
-    }, 300);
+    });
   }
 
   regenerateMessage(msgId: string) {
     const activeId = this.activeConvId();
     if (!activeId) return;
 
+    const conv = this.conversations().find(c => c.id === activeId);
+    if (!conv) return;
+    const msgIndex = conv.messages.findIndex(m => m.id === msgId);
+    if (msgIndex === -1) return;
+
+    let userText = '';
+    for (let i = msgIndex - 1; i >= 0; i--) {
+      if (conv.messages[i].sender === 'user') {
+        userText = conv.messages[i].text;
+        break;
+      }
+    }
+    if (!userText) return;
+
     this.conversations.update(list =>
-      list.map(c => {
-        if (c.id !== activeId) return c;
-        const msgIndex = c.messages.findIndex(m => m.id === msgId);
-        if (msgIndex === -1) return c;
-
-        // Find the preceding user message
-        let userText = '';
-        for (let i = msgIndex - 1; i >= 0; i--) {
-          if (c.messages[i].sender === 'user') {
-            userText = c.messages[i].text;
-            break;
-          }
-        }
-
-        if (!userText) {
-          userText = "Aide";
-        }
-
-        this.isTyping.set(true);
-
-        // Remove the regenerated AI message
-        const updatedMessages = c.messages.filter(m => m.id !== msgId);
-
-        setTimeout(() => {
-          const formType = this.detectFormType(userText);
-          const detectedType: MessageType = formType ? 'form' : this.detectType(userText);
-
-          let aiText = '';
-          let fields: FormField[] | undefined;
-          const variant = Math.floor(Math.random() * 2);
-
-          if (detectedType === 'form' && formType) {
-            aiText = variant === 0 
-              ? "J'ai détecté une démarche administrative. Veuillez remplir ce formulaire pour générer votre document :"
-              : "Pour votre demande administrative, merci de renseigner les informations suivantes ci-dessous :";
-            fields = getFormFields(formType);
-          } else if (detectedType === 'resume') {
-            aiText = variant === 0
-              ? "Voici une version synthétisée de votre document :\n\n• Point 1 : Analyse des fondements principaux.\n• Point 2 : Présentation des arguments clés.\n• Point 3 : Conclusion et recommandations."
-              : "Voici la synthèse actualisée :\n\n1. Aperçu général du document.\n2. Principales conclusions identifiées.\n3. Solutions proposées.";
-          } else if (detectedType === 'question') {
-            aiText = variant === 0
-              ? "D'après les règlements de l'université, vous devez soumettre vos documents directement sur l'espace étudiant."
-              : "Pour répondre à cela, la procédure exige le dépôt de vos justificatifs signés via le secrétariat en ligne.";
-          } else {
-            aiText = variant === 0
-              ? "Je reste à votre disposition. Avez-vous d'autres questions sur vos cours ou vos démarches ?"
-              : "Je suis là pour vous aider. N'hésitez pas à me poser d'autres questions.";
-          }
-
-          const newAiMsg: Message = {
-            id: Date.now().toString(),
-            text: aiText,
-            sender: 'ai',
-            timestamp: new Date(),
-            type: detectedType,
-            source: getSource(detectedType),
-            suggestions: detectedType !== 'form' ? getSuggestions(detectedType) : undefined,
-            formType: formType || undefined,
-            formFields: fields,
-            formData: fields ? {} : undefined,
-          };
-
-          this.conversations.update(latestList =>
-            latestList.map(conv => {
-              if (conv.id !== activeId) return conv;
-              return { ...conv, messages: [...conv.messages, newAiMsg] };
-            })
-          );
-
-          this.isTyping.set(false);
-        }, 400);
-
-        return { ...c, messages: updatedMessages };
-      })
+      list.map(c => c.id === activeId ? { ...c, messages: c.messages.filter(m => m.id !== msgId) } : c)
     );
+
+    const formType = this.detectFormType(userText);
+    if (formType) {
+      this.triggerLocalFallback(activeId, userText);
+      return;
+    }
+
+    this.isTyping.set(true);
+    this.askBackend(activeId, userText, (resolvedConvId, err) => {
+      const detail = err?.error?.error?.message || err?.message || 'Backend ou LLM indisponible.';
+      this.addMessageToConv(resolvedConvId, {
+        id: Date.now().toString(),
+        text: `Impossible de régénérer la réponse (${detail}).`,
+        sender: 'ai',
+        timestamp: new Date(),
+        type: 'normal',
+        source: 'Erreur backend',
+      });
+      this.isTyping.set(false);
+    });
   }
 
   private addMessageToConv(convId: string, msg: Message) {

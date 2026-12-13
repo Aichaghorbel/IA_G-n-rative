@@ -190,7 +190,7 @@
         <h3 class="text-base font-bold text-slate-900">Activité récente</h3>
         <span class="text-xs font-medium text-slate-400">Historique</span>
       </div>
-      <div class="space-y-3.5">
+      <div *ngIf="recentActivity.length > 0; else noActivityTpl" class="space-y-3.5">
         <div *ngFor="let act of recentActivity"
           class="flex items-start gap-3 p-2.5 rounded-xl hover:bg-slate-50 transition-colors">
           <div class="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center shrink-0 mt-0.5">
@@ -202,6 +202,9 @@
           </div>
         </div>
       </div>
+      <ng-template #noActivityTpl>
+        <p class="text-sm text-slate-500 py-6 text-center">Aucune activité récente enregistrée.</p>
+      </ng-template>
     </div>
 
     <!-- Notifications & Actions Rapides -->
@@ -238,7 +241,7 @@
           <h3 class="text-base font-bold text-slate-900">Messages favoris</h3>
           <lucide-icon name="star" class="w-4 h-4 text-amber-400"></lucide-icon>
         </div>
-        <div class="space-y-3">
+        <div *ngIf="favoriteMessages.length > 0; else noFavTpl" class="space-y-3">
           <div *ngFor="let fav of favoriteMessages.slice(0, 4)"
             class="p-3 rounded-xl border border-slate-100 bg-slate-50/70">
             <p class="text-xs text-slate-700 line-clamp-2 leading-relaxed">{{ fav.text }}</p>
@@ -248,6 +251,9 @@
             </div>
           </div>
         </div>
+        <ng-template #noFavTpl>
+          <p class="text-sm text-slate-500 py-6 text-center">Aucune recommandation enregistrée pour le moment.</p>
+        </ng-template>
       </div>
 
       <button type="button" (click)="navigateToChat()"

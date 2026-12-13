@@ -1,8 +1,8 @@
 <div class="max-w-2xl mx-auto font-sans pb-12">
   <div class="mb-8">
-    <h1 class="text-2xl font-bold text-slate-900">Paramètres</h1>
+    <h1 class="text-2xl font-bold text-slate-900">{{ t()['title'] }}</h1>
     <p class="text-slate-500 text-sm mt-1">
-      Personnalisez votre expérience sur UniHelp.
+      {{ t()['subtitle'] }}
     </p>
   </div>
 
@@ -14,8 +14,8 @@
           <lucide-icon name="globe" class="w-5 h-5 text-[#1d4b99]"></lucide-icon>
         </div>
         <div>
-          <h2 class="text-base font-bold text-slate-900">Langue</h2>
-          <p class="text-xs text-slate-500">Choisissez la langue de l'interface</p>
+          <h2 class="text-base font-bold text-slate-900">{{ t()['langTitle'] }}</h2>
+          <p class="text-xs text-slate-500">{{ t()['langSubtitle'] }}</p>
         </div>
       </div>
       <div class="p-6 space-y-3">
@@ -42,8 +42,8 @@
           <lucide-icon name="palette" class="w-5 h-5 text-amber-600"></lucide-icon>
         </div>
         <div>
-          <h2 class="text-base font-bold text-slate-900">Mode d'affichage</h2>
-          <p class="text-xs text-slate-500">Choisissez le thème de l'application</p>
+          <h2 class="text-base font-bold text-slate-900">{{ t()['displayTitle'] }}</h2>
+          <p class="text-xs text-slate-500">{{ t()['displaySubtitle'] }}</p>
         </div>
       </div>
       <div class="p-6">
@@ -53,10 +53,10 @@
               [style.color]="isDarkMode() ? '#1d4b99' : null"></lucide-icon>
             <div>
               <p class="text-sm font-medium text-slate-900">
-                {{ isDarkMode() ? 'Mode sombre' : 'Mode clair' }}
+                {{ isDarkMode() ? t()['darkMode'] : t()['lightMode'] }}
               </p>
               <p class="text-xs text-slate-500">
-                {{ isDarkMode() ? 'Interface avec fond sombre' : 'Interface avec fond clair' }}
+                {{ isDarkMode() ? t()['darkDesc'] : t()['lightDesc'] }}
               </p>
             </div>
           </div>
@@ -86,8 +86,8 @@
             <lucide-icon name="info" class="w-5 h-5 text-emerald-600"></lucide-icon>
           </div>
           <div>
-            <h2 class="text-base font-bold text-slate-900">À propos</h2>
-            <p class="text-xs text-slate-500">Informations sur l'application et mentions légales</p>
+            <h2 class="text-base font-bold text-slate-900">{{ t()['aboutTitle'] }}</h2>
+            <p class="text-xs text-slate-500">{{ t()['aboutSubtitle'] }}</p>
           </div>
         </div>
         <lucide-icon name="chevron-right" class="w-5 h-5 text-slate-400"></lucide-icon>
@@ -104,7 +104,7 @@
     <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div [@modalAnimation] class="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden">
         <div class="p-5 border-b border-slate-100 flex justify-between items-center">
-          <h2 class="text-lg font-bold text-slate-900">À propos de UniHelp</h2>
+          <h2 class="text-lg font-bold text-slate-900">À propos de SmartCampus</h2>
           <button (click)="closeAbout()"
             class="text-slate-400 hover:text-slate-600 transition-colors p-1.5 rounded-lg hover:bg-slate-100">
             <lucide-icon name="x" class="w-5 h-5"></lucide-icon>
@@ -120,14 +120,14 @@
           </div>
 
           <div>
-            <h3 class="text-2xl font-bold text-slate-900">UniHelp</h3>
-            <p class="text-sm text-slate-400 mt-1 font-medium">Version 1.0.0 </p>
+            <h3 class="text-2xl font-bold text-slate-900">SmartCampus</h3>
+            <p class="text-sm text-slate-400 mt-1 font-medium">Version 1.0.0</p>
           </div>
 
           <p class="text-sm text-slate-600 leading-relaxed max-w-sm mx-auto">
-            Assistant IA pédagogique pour les étudiants universitaires.
-            UniHelp vous aide à naviguer votre parcours académique,
-            répondre à vos questions et générer des documents administratifs.
+            Plateforme intelligente d'orientation et de gestion académique pour l'IIT et l'ISB.
+            SmartCampus vous accompagne dans votre parcours universitaire, la préparation des entretiens,
+            le suivi des préinscriptions et l'assistance par IA.
           </p>
         </div>
 

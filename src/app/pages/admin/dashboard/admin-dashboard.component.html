@@ -1,0 +1,248 @@
+<div class="space-y-8 max-w-7xl mx-auto pb-12 font-sans">
+
+  <!-- Welcome Banner -->
+  <div class="relative rounded-2xl overflow-hidden shadow-lg backdrop-blur-md"
+    [style.background]="'linear-gradient(135deg, rgba(0,175,185,0.5), rgba(0,175,185,0.9))'">
+    <div class="min-h-[12rem] md:h-48 bg-slate-800 relative">
+      <div class="absolute inset-0 opacity-30 bg-cover bg-center"
+        style="background-image: url('assets/images/couverture.webp')"></div>
+
+      <div
+        class="relative z-10 h-full flex flex-col md:flex-row items-start md:items-center justify-between p-6 md:p-8 gap-4">
+        <div class="text-white">
+          <h1 class="text-3xl md:text-4xl font-bold mb-2">
+            Bienvenue, {{ user()?.name || 'Administrateur' }}
+          </h1>
+          <p class="text-white/80 text-sm md:text-base max-w-2xl leading-relaxed">
+            Administrez le catalogue des formations IIT &amp; ISB, gérez les documents officiels, consultez les résultats QCM et supervisez l'orientation des candidats.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3 shrink-0">
+          <a routerLink="/admin/formations"
+            class="flex items-center gap-2 bg-white/90 text-slate-800 px-4 py-2.5 rounded-xl text-xs md:text-sm font-semibold hover:bg-white hover:scale-105 transition-all duration-300 shadow-md">
+            <lucide-icon name="graduation-cap" class="w-4 h-4 text-[#1d4b99]"></lucide-icon>
+            <span>Formations</span>
+          </a>
+          <!-- <a routerLink="/admin/documents"
+            class="flex items-center gap-2 bg-white/90 text-slate-800 px-4 py-2.5 rounded-xl text-xs md:text-sm font-semibold hover:bg-white hover:scale-105 transition-all duration-300 shadow-md">
+            <lucide-icon name="file-text" class="w-4 h-4 text-[#1d4b99]"></lucide-icon>
+            <span>Documents</span>
+          </a> -->
+          <a routerLink="/admin/students"
+            class="flex items-center gap-2 bg-amber-400 hover:bg-amber-300 text-slate-900 px-4 py-2.5 rounded-xl text-xs md:text-sm font-bold hover:scale-105 transition-all duration-300 shadow-md">
+            <lucide-icon name="users" class="w-4 h-4"></lucide-icon>
+            <span>Candidats orientés</span>
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stats Grid -->
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+    <div *ngFor="let s of stats()"
+      class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-start justify-between">
+      <div>
+        <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">{{ s.label }}</span>
+        <h3 class="text-2xl font-black text-slate-900 mt-1">{{ s.value }}</h3>
+      </div>
+      <div [class]="s.bg + ' ' + s.color" class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0">
+        <lucide-icon [name]="s.icon" class="w-5 h-5"></lucide-icon>
+      </div>
+    </div>
+  </div>
+
+  <!-- Formations & Documents Grid -->
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+
+    <!-- Catalogue des Formations -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 flex flex-col">
+      <div class="flex items-center justify-between pb-4 border-b border-slate-100 mb-4">
+        <div class="flex items-center gap-2.5 text-slate-900 font-bold">
+          <div class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+            <lucide-icon name="graduation-cap" class="w-4 h-4"></lucide-icon>
+          </div>
+          <h3 class="text-base font-bold">Catalogue des Formations</h3>
+        </div>
+        <a routerLink="/admin/formations" class="text-xs text-[#1d4b99] font-bold hover:underline whitespace-nowrap">
+          Gérer les formations &rarr;
+        </a>
+      </div>
+
+      <div *ngIf="formations().length > 0" class="space-y-3 flex-1">
+        <div *ngFor="let f of formations().slice(0, 3)"
+          class="p-3.5 rounded-xl border border-slate-200/80 bg-slate-50/40 hover:bg-white hover:border-slate-300 hover:shadow-sm transition-all flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <div
+              class="w-9 h-9 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-[#1d4b99] font-bold text-xs shrink-0 shadow-xs">
+              {{ f.universite }}
+            </div>
+            <div class="min-w-0">
+              <div class="font-bold text-slate-900 text-sm truncate">{{ f.nom }}</div>
+              <div class="text-xs text-slate-500 mt-0.5 truncate">
+                Durée : {{ f.duree }} an(s) · {{ f.specialites.length || 0 }} spécialité(s)
+              </div>
+            </div>
+          </div>
+          <div class="shrink-0">
+            <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold border whitespace-nowrap"
+              [ngClass]="{
+                'bg-emerald-50 text-emerald-700 border-emerald-200': f.statut_publication === 'publie',
+                'bg-amber-50 text-amber-700 border-amber-200': f.statut_publication === 'brouillon',
+                'bg-slate-100 text-slate-600 border-slate-200': f.statut_publication === 'archive'
+              }">
+              {{ getFormationStatusLabel(f.statut_publication) }}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div *ngIf="formations().length === 0"
+        class="flex-1 flex items-center justify-center text-center py-10 text-slate-400 text-xs">
+        Aucune formation enregistrée pour le moment.
+      </div>
+    </div>
+
+    <!-- Documents Officiels -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 flex flex-col">
+      <div class="flex items-center justify-between pb-4 border-b border-slate-100 mb-4">
+        <div class="flex items-center gap-2.5 text-slate-900 font-bold">
+          <div class="w-8 h-8 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center shrink-0">
+            <lucide-icon name="file-text" class="w-4 h-4"></lucide-icon>
+          </div>
+          <h3 class="text-base font-bold">Documents officiels</h3>
+        </div>
+        <a routerLink="/admin/documents" class="text-xs text-[#1d4b99] font-bold hover:underline whitespace-nowrap">
+          Gérer les documents &rarr;
+        </a>
+      </div>
+
+      <div *ngIf="documents().length > 0" class="space-y-3 flex-1">
+        <div *ngFor="let doc of documents().slice(0, 3)"
+          class="p-3.5 rounded-xl border border-slate-200/80 bg-slate-50/40 hover:bg-white hover:border-slate-300 hover:shadow-sm transition-all flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <div
+              class="w-9 h-9 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-purple-600 shrink-0 shadow-xs">
+              <lucide-icon name="file" class="w-4 h-4"></lucide-icon>
+            </div>
+            <div class="min-w-0">
+              <div class="font-bold text-slate-900 text-sm truncate">{{ doc.title }}</div>
+              <div class="text-xs text-slate-500 mt-0.5 truncate">
+                {{ doc.category }} · {{ doc.formation }} · {{ doc.size }}
+              </div>
+            </div>
+          </div>
+          <div class="shrink-0">
+            <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold border whitespace-nowrap"
+              [ngClass]="{
+                'bg-emerald-50 text-emerald-700 border-emerald-200': doc.status === 'Publié',
+                'bg-amber-50 text-amber-700 border-amber-200': doc.status === 'Brouillon',
+                'bg-slate-100 text-slate-600 border-slate-200': doc.status === 'Archivé'
+              }">
+              {{ doc.status }}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div *ngIf="documents().length === 0"
+        class="flex-1 flex items-center justify-center text-center py-10 text-slate-400 text-xs">
+        Aucun document officiel disponible.
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Candidats & Résultats QCM (même tableau que /admin/students sans Actions) -->
+  <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 flex flex-col">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-slate-100 mb-4 gap-3">
+      <div class="flex items-center gap-2.5 text-slate-900 font-bold">
+        <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+          <lucide-icon name="users" class="w-4 h-4"></lucide-icon>
+        </div>
+        <h3 class="text-base font-bold">Candidats &amp; Résultats QCM</h3>
+        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-[#1d4b99] border border-blue-100">
+          Score QCM moyen : {{ scoreQcmMoyen() }}
+        </span>
+      </div>
+      <div class="flex items-center gap-4">
+        <a routerLink="/admin/results" class="text-xs text-slate-600 font-semibold hover:text-[#1d4b99] hover:underline whitespace-nowrap">
+          Résultats QCM &rarr;
+        </a>
+      
+      </div>
+    </div>
+
+    <div *ngIf="candidatsAValider().length > 0" class="overflow-x-auto">
+      <table class="w-full text-xs text-left">
+        <thead class="text-[11px] text-slate-500 uppercase bg-slate-50 border-b border-slate-200">
+          <tr>
+            <th class="px-4 py-3 font-medium">Candidat</th>
+            <th class="px-4 py-3 font-medium">Parcours souhaité</th>
+            <th class="px-4 py-3 font-medium">Score QCM</th>
+            <th class="px-4 py-3 font-medium">Recommandation IA</th>
+            <th class="px-4 py-3 font-medium">Orientation</th>
+            <th class="px-4 py-3 font-medium whitespace-nowrap">Université</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          <tr *ngFor="let c of candidatsAValider().slice(0, 3)" class="hover:bg-slate-50 transition-colors">
+            <td class="px-4 py-3.5">
+              <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center text-[#1d4b99] font-bold text-xs border border-slate-200 shrink-0">
+                  {{ c.nom.substring(0, 2).toUpperCase() }}
+                </div>
+                <div class="min-w-0">
+                  <div class="font-medium text-slate-900 truncate">{{ c.nom }}</div>
+                  <div class="text-slate-500 text-[11px] truncate">{{ c.email }}</div>
+                </div>
+              </div>
+            </td>
+            <td class="px-4 py-3.5 max-w-[200px]">
+              <span [title]="c.filiereSouhaitee" class="block font-medium text-slate-900 truncate">{{ c.filiereSouhaitee }}</span>
+            </td>
+            <td class="px-4 py-3.5">
+              <div class="flex items-center gap-2">
+                <div class="w-14 bg-slate-100 rounded-full h-2 overflow-hidden shrink-0">
+                  <div class="h-full rounded-full" [style.width.%]="c.scoreQcm || 0" [ngClass]="getScoreColorClass(c.scoreQcm).bar"></div>
+                </div>
+                <span class="font-bold text-slate-800">{{ c.scoreQcm }}%</span>
+              </div>
+            </td>
+            <td class="px-4 py-3.5 font-medium text-slate-900">
+              {{ getRecoFiliere(c) }}
+            </td>
+            <td class="px-4 py-3.5">
+              <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap"
+                [ngClass]="{
+                  'bg-emerald-50 text-emerald-700 border-emerald-200': c.statutOrientation === 'Orientation validée',
+                  'bg-purple-50 text-purple-700 border-purple-200': c.statutOrientation === 'Orientation ajustée',
+                  'bg-amber-50 text-amber-700 border-amber-200': c.statutOrientation === 'En attente entretien',
+                  'bg-slate-100 text-slate-600 border-slate-200': c.statutOrientation === 'En attente QCM'
+                }">
+                {{ getOrientationLabel(c.statutOrientation) }}
+              </span>
+              <div *ngIf="(c.statutOrientation === 'Orientation validée' || c.statutOrientation === 'Orientation ajustée') && c.orientationValidee"
+                [title]="c.orientationValidee" class="text-[11px] text-slate-900 font-medium mt-1 truncate max-w-[180px]">
+                &rarr; {{ c.orientationValidee }}
+              </div>
+            </td>
+            <td class="px-4 py-3.5">
+              <span
+                class="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-800 border border-slate-200">
+                {{ c.universiteSouhaitee }}
+              </span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div *ngIf="candidatsAValider().length === 0"
+      class="flex items-center justify-center text-center py-10 text-slate-400 text-xs">
+      Aucun candidat ayant passé le QCM pour le moment.
+    </div>
+  </div>
+
+</div>

@@ -14,8 +14,13 @@
     </p>
   </div>
 
+  <!-- Loading State -->
+  <div *ngIf="isLoadingQcm() && questions.length === 0" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-8 text-center text-sm text-slate-500">
+    Chargement de votre évaluation QCM en cours...
+  </div>
+
   <!-- Quiz In Progress -->
-  <div *ngIf="!isCompleted()" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden p-6 md:p-8">
+  <div *ngIf="!isCompleted() && questions.length > 0" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden p-6 md:p-8">
     
     <!-- Progress bar -->
     <div class="mb-8">

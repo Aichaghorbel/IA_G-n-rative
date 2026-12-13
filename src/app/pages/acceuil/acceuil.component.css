@@ -121,6 +121,26 @@
   color: #102A43;
 }
 
+.portal-icon--admin {
+  background: rgba(99, 102, 241, 0.2);
+  border: 1px solid rgba(129, 140, 248, 0.35);
+  color: #a5b4fc;
+}
+
+.portal-item--admin:hover .portal-icon--admin {
+  background: #4f46e5;
+  border-color: #818cf8;
+  color: #ffffff;
+}
+
+.portal-item--admin .portal-arrow {
+  color: #a5b4fc;
+}
+
+.portal-item--admin:hover .portal-label {
+  color: #c7d2fe;
+}
+
 .portal-content {
   display: flex;
   flex-direction: column;
@@ -183,6 +203,12 @@
   }
 
   .portal-item--teacher {
+    padding-left: 20px;
+    padding-right: 20px;
+    border-radius: 0;
+  }
+
+  .portal-item--admin {
     padding-left: 20px;
     border-top-left-radius: 0;
     border-bottom-left-radius: 0;
