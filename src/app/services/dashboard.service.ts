@@ -11,15 +11,14 @@ export class DashboardService {
   private readonly apiV1 = `${environment.apiUrl}/v1`;
 
   private getAuthHeaders(): HttpHeaders {
-    const token = localStorage.getItem('unihelp_token');
-    return token && !token.startsWith('static-token-')
+    const token = sessionStorage.getItem('unihelp_token');
+    return token
       ? new HttpHeaders({ Authorization: `Bearer ${token}` })
       : new HttpHeaders();
   }
 
   private hasBackendToken(): boolean {
-    const token = localStorage.getItem('unihelp_token');
-    return Boolean(token && !token.startsWith('static-token-'));
+    return Boolean(sessionStorage.getItem('unihelp_token'));
   }
 
   getStudentDashboard(): Observable<any> {
@@ -47,44 +46,53 @@ export class DashboardService {
           { name: 'Entretiens', value: aptCount }
         ];
 
-        const recentActivity: Array<{ id: number; action: string; time: string; type: string }> = [];
+        const toSortTime = (isoDate?: string): number => {
+          if (!isoDate) return 0;
+          const ms = Date.parse(isoDate);
+          return Number.isNaN(ms) ? 0 : ms;
+        };
+
+        const rawActivity: Array<{ id: number; action: string; time: string; type: string; sortTime: number }> = [];
         if (typeof profile.qcm_score === 'number') {
-          recentActivity.push({
+          rawActivity.push({
             id: 90,
             action: `QCM d'orientation complété (${Math.round(profile.qcm_score)}%)`,
             time: profile.qcm_date ? new Date(profile.qcm_date).toLocaleDateString('fr-FR') : 'Récent',
-            type: 'qcm'
+            type: 'qcm',
+            sortTime: toSortTime(profile.qcm_date)
           });
         }
-        notifications.slice(0, 4).forEach((n: any, idx: number) => {
-          recentActivity.push({
-            id: n.id || idx + 1,
-            action: n.contenu || n.message || n.type || 'Notification',
-            time: n.dateEnvoi ? new Date(n.dateEnvoi).toLocaleDateString('fr-FR') : 'Récent',
-            type: 'info'
-          });
-        });
         appointments.slice(0, 2).forEach((a: any, idx: number) => {
-          recentActivity.push({
+          rawActivity.push({
             id: 100 + idx,
             action: `Entretien ${a.statut || 'planifié'} (${a.salleOuLien || 'En ligne'})`,
             time: a.dateHeure ? new Date(a.dateHeure).toLocaleDateString('fr-FR') : 'Planifié',
-            type: 'rdv'
+            type: 'rdv',
+            sortTime: toSortTime(a.dateHeure)
           });
         });
         conversations.slice(0, 2).forEach((c: any, idx: number) => {
-          recentActivity.push({
+          rawActivity.push({
             id: 200 + idx,
             action: c.titre || 'Échange avec SmartCampus AI',
             time: c.created_at ? new Date(c.created_at).toLocaleDateString('fr-FR') : 'Récent',
-            type: 'chat'
+            type: 'chat',
+            sortTime: toSortTime(c.created_at)
           });
         });
+
+        const recentActivity = rawActivity
+          .sort((a, b) => b.sortTime - a.sortTime)
+          .slice(0, 6)
+          .map(({ sortTime, ...item }, idx) => ({
+            ...item,
+            id: idx + 1
+          }));
 
         const favoriteMessages = recommendations.slice(0, 4).map((r: any, idx: number) => ({
           id: r.id || idx + 1,
           text: r.justification || `Recommandation : ${r.formation_nom || 'Filière adaptée'}`,
-          source: 'SmartCampus AI',
+          source: r.formation_nom || 'Orientation IA',
           time: r.score ? `${Math.round(r.score * 100)}% compatibilité` : 'Recommandé'
         }));
 
@@ -133,6 +141,8 @@ export class DashboardService {
         return {
           profile,
           appointments,
+          recommendations,
+          notifications,
           progressionData,
           recentActivity,
           favoriteMessages,

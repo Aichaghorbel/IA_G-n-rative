@@ -1,4 +1,4 @@
-import { Injectable, signal, effect, inject } from '@angular/core';
+import { Injectable, signal, inject } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../environments/environment';
@@ -43,39 +43,68 @@ export interface BackendMeResponse {
 })
 export class AuthService {
   private http = inject(HttpClient);
-  private readonly STORAGE_KEY = 'eduportal_user';
   private readonly TOKEN_KEY = 'unihelp_token';
   private readonly REFRESH_TOKEN_KEY = 'unihelp_refresh_token';
   private readonly authBaseUrl = `${environment.apiUrl}/v1/auth`;
+  private initPromise: Promise<User | null> | null = null;
 
   // Signals for state
   user = signal<User | null>(null);
   isLoading = signal<boolean>(true);
 
   constructor() {
-    const storedUser = localStorage.getItem(this.STORAGE_KEY);
-    if (storedUser) {
-      try {
-        const parsed: User = JSON.parse(storedUser);
-        if (parsed.role === 'enseignant' && !parsed.university) {
-          parsed.university = 'IIT';
-        }
-        this.user.set(parsed);
-      } catch (e) {
-        console.error('Failed to parse stored user', e);
-      }
-    }
-    this.isLoading.set(false);
+    void this.ensureAuthenticated().finally(() => this.isLoading.set(false));
+  }
 
-    effect(() => {
-      const currentUser = this.user();
-      if (currentUser) {
-        localStorage.setItem(this.STORAGE_KEY, JSON.stringify(currentUser));
-      } else {
-        localStorage.removeItem(this.STORAGE_KEY);
-        localStorage.removeItem(this.TOKEN_KEY);
-      }
-    });
+  getToken(): string | null {
+    return sessionStorage.getItem(this.TOKEN_KEY);
+  }
+
+  async ensureAuthenticated(): Promise<User | null> {
+    const existing = this.user();
+    if (existing) {
+      return existing;
+    }
+
+    const token = sessionStorage.getItem(this.TOKEN_KEY);
+    if (!token || token.startsWith('static-token-')) {
+      sessionStorage.removeItem(this.TOKEN_KEY);
+      sessionStorage.removeItem(this.REFRESH_TOKEN_KEY);
+      return null;
+    }
+
+    if (!this.initPromise) {
+      this.initPromise = this.getMyProfile()
+        .then(me => {
+          if (!me) {
+            sessionStorage.removeItem(this.TOKEN_KEY);
+            sessionStorage.removeItem(this.REFRESH_TOKEN_KEY);
+            this.user.set(null);
+            return null;
+          }
+          const mappedUser: User = {
+            id: String(me.id),
+            name: `${me.prenom} ${me.nom}`.trim() || me.email,
+            email: me.email,
+            role: this.mapBackendRole(me.role),
+            field: me.departement || me.specialite || undefined,
+            university: me.universite === 'ISB' ? 'ISB' : (me.universite === 'IIT' ? 'IIT' : (me.email.toLowerCase().includes('isb') ? 'ISB' : 'IIT'))
+          };
+          this.user.set(mappedUser);
+          return mappedUser;
+        })
+        .catch(() => {
+          sessionStorage.removeItem(this.TOKEN_KEY);
+          sessionStorage.removeItem(this.REFRESH_TOKEN_KEY);
+          this.user.set(null);
+          return null;
+        })
+        .finally(() => {
+          this.initPromise = null;
+        });
+    }
+
+    return this.initPromise;
   }
 
   private mapBackendRole(role: string): Role {
@@ -85,7 +114,7 @@ export class AuthService {
     return 'student';
   }
 
-  async login(email: string, password = 'password', fallbackRole: Role = 'student'): Promise<void> {
+  async login(email: string, password = 'password'): Promise<void> {
     this.isLoading.set(true);
 
     try {
@@ -100,9 +129,9 @@ export class AuthService {
           })
         );
 
-        localStorage.setItem(this.TOKEN_KEY, tokenRes.access_token);
+        sessionStorage.setItem(this.TOKEN_KEY, tokenRes.access_token);
         if (tokenRes.refresh_token) {
-          localStorage.setItem(this.REFRESH_TOKEN_KEY, tokenRes.refresh_token);
+          sessionStorage.setItem(this.REFRESH_TOKEN_KEY, tokenRes.refresh_token);
         }
 
         const detectedUni = normalizedEmail.includes('isb') ? 'ISB' : 'IIT';
@@ -150,6 +179,25 @@ export class AuthService {
     }
   }
 
+  private extractApiErrorMessage(apiError: any, fallback: string): string {
+    if (apiError?.status === 0) {
+      return 'Impossible de contacter le serveur SmartCampus (http://localhost:8000).';
+    }
+    const firstDetail = apiError?.error?.error?.details?.[0];
+    if (firstDetail?.field && firstDetail?.issue) {
+      return `${firstDetail.field} : ${firstDetail.issue}`;
+    }
+    if (firstDetail?.issue) {
+      return firstDetail.issue;
+    }
+    return (
+      apiError?.error?.error?.message ||
+      apiError?.error?.detail ||
+      apiError?.message ||
+      fallback
+    );
+  }
+
   async register(data: any): Promise<void> {
     this.isLoading.set(true);
 
@@ -188,9 +236,9 @@ export class AuthService {
       );
 
       if (res && res.access_token) {
-        localStorage.setItem(this.TOKEN_KEY, res.access_token);
+        sessionStorage.setItem(this.TOKEN_KEY, res.access_token);
         if (res.refresh_token) {
-          localStorage.setItem(this.REFRESH_TOKEN_KEY, res.refresh_token);
+          sessionStorage.setItem(this.REFRESH_TOKEN_KEY, res.refresh_token);
         }
         const newUser: User = {
           id: String(res.user_id),
@@ -203,15 +251,7 @@ export class AuthService {
         this.user.set(newUser);
       }
     } catch (apiError: any) {
-      if (apiError?.status === 0) {
-        throw new Error('Impossible de contacter le serveur SmartCampus (http://localhost:8000).');
-      }
-      const detail =
-        apiError?.error?.error?.details?.[0]?.issue ||
-        apiError?.error?.error?.message ||
-        apiError?.error?.detail ||
-        apiError?.message;
-      throw new Error(detail || "Erreur lors de l'inscription");
+      throw new Error(this.extractApiErrorMessage(apiError, "Erreur lors de l'inscription"));
     } finally {
       this.isLoading.set(false);
     }
@@ -219,8 +259,9 @@ export class AuthService {
 
   logout(): void {
     this.http.post(`${this.authBaseUrl}/logout`, {}).subscribe({ error: () => {} });
-    localStorage.removeItem(this.TOKEN_KEY);
-    localStorage.removeItem(this.REFRESH_TOKEN_KEY);
+    sessionStorage.removeItem(this.TOKEN_KEY);
+    sessionStorage.removeItem(this.REFRESH_TOKEN_KEY);
+    this.initPromise = null;
     this.user.set(null);
   }
 
@@ -234,8 +275,8 @@ export class AuthService {
   }
 
   getMyProfile() {
-    const token = localStorage.getItem(this.TOKEN_KEY);
-    if (!token || token.startsWith('static-token-')) {
+    const token = sessionStorage.getItem(this.TOKEN_KEY);
+    if (!token) {
       return Promise.resolve(null);
     }
     return firstValueFrom(
@@ -254,8 +295,8 @@ export class AuthService {
     specialite?: string;
     universite?: string;
   }) {
-    const token = localStorage.getItem(this.TOKEN_KEY);
-    if (!token || token.startsWith('static-token-')) {
+    const token = sessionStorage.getItem(this.TOKEN_KEY);
+    if (!token) {
       return Promise.resolve(null);
     }
     return firstValueFrom(

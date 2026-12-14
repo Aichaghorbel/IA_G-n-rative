@@ -7,6 +7,8 @@ import { trigger, transition, animate, style } from '@angular/animations';
 import { UniHelpLogoComponent } from '../../../components/uni-help-logo/uni-help-logo.component';
 import { AuthLayoutComponent } from '../../../layouts/auth-layout/auth-layout.component';
 import { AuthService } from '../../../services/auth.service';
+import { OrientationService } from '../../../services/orientation.service';
+import { firstValueFrom } from 'rxjs';
 
 @Component({
   selector: 'app-register',
@@ -161,7 +163,11 @@ export class RegisterComponent {
     ],
   };
 
-  constructor(private authService: AuthService, private router: Router) { }
+  constructor(
+    private authService: AuthService,
+    private orientationService: OrientationService,
+    private router: Router
+  ) { }
 
   get filteredCountries() {
     return this.countries.filter(c => c.toLowerCase().includes(this.countrySearch.toLowerCase()));
@@ -304,6 +310,19 @@ export class RegisterComponent {
         ...this.formData,
         role: 'student'
       });
+      await firstValueFrom(
+        this.orientationService.updateMyCandidateProfile({
+          nom: this.formData.lastName,
+          prenom: this.formData.firstName,
+          telephone: this.formData.phone || null,
+          CIN: this.formData.cinPassport || null,
+          pays: this.formData.country || null,
+          dateNaissance: this.formData.birthDate || null,
+          sexe: this.formData.sex || null,
+          adresse: this.formData.address || null,
+          universite: this.formData.university || 'IIT'
+        })
+      );
       this.error.set('');
       this.step.set(3);
     } catch (err: any) {

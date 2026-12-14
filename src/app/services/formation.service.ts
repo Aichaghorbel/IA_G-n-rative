@@ -117,7 +117,7 @@ export class FormationService {
   lastError = signal<string | null>(null);
 
   private getAuthHeaders(): HttpHeaders {
-    const token = localStorage.getItem('unihelp_token');
+    const token = sessionStorage.getItem('unihelp_token');
     return token ? new HttpHeaders({ Authorization: `Bearer ${token}` }) : new HttpHeaders();
   }
 

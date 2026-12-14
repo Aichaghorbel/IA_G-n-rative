@@ -33,6 +33,7 @@ export interface QuestionQCM {
   | 'Management & Stratégie';
   difficulte: 'Facile' | 'Moyen' | 'Difficile';
   options: string[];
+  optionIds?: number[];
   bonneReponseIndex: number;
   explication: string;
 }
@@ -97,6 +98,29 @@ export interface NotificationCandidat {
   type: 'rdv' | 'qcm' | 'orientation' | 'info';
 }
 
+export interface PublicCampusStats {
+  schools_count: number;
+  total_formations: number;
+  iit_count: number;
+  isb_count: number;
+  rag_documents_count: number;
+  rag_chunks_count: number;
+  highlights: Array<{
+    id: string;
+    icon: string;
+    title: string;
+    summary: string;
+    image: string;
+    image_alt: string;
+  }>;
+  contact: {
+    campus_label: string;
+    adresse: string;
+    telephone: string;
+    email: string;
+  };
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -105,6 +129,7 @@ export class OrientationService {
   private authService = inject(AuthService);
   private router = inject(Router);
   private readonly apiV1 = `${environment.apiUrl}/v1`;
+  private currentPreregId: number | null = null;
 
   parcoursList = signal<Parcours[]>([]);
   candidats = signal<CandidatOrientation[]>([]);
@@ -121,9 +146,19 @@ export class OrientationService {
     this.loadFormations();
   }
 
+  private getValidToken(): string | null {
+    return sessionStorage.getItem('unihelp_token');
+  }
+
   private getAuthHeaders(): HttpHeaders {
-    const token = localStorage.getItem('unihelp_token');
+    const token = this.getValidToken();
     return token ? new HttpHeaders({ Authorization: `Bearer ${token}` }) : new HttpHeaders();
+  }
+
+  getPublicCampusStats(): Observable<PublicCampusStats | null> {
+    return this.http.get<PublicCampusStats>(`${this.apiV1}/stats/public`).pipe(
+      catchError(() => of(null))
+    );
   }
 
   private mapBackendStatutDossier(statut: string): CandidatOrientation['statutOrientation'] {
@@ -169,8 +204,7 @@ export class OrientationService {
   }
 
   loadTeacherData(): void {
-    const token = localStorage.getItem('unihelp_token');
-    if (!token || token.startsWith('static-token-')) {
+    if (!this.getValidToken()) {
       return;
     }
 
@@ -336,8 +370,7 @@ export class OrientationService {
   }
 
   loadStudentData(): void {
-    const token = localStorage.getItem('unihelp_token');
-    if (!token || token.startsWith('static-token-')) {
+    if (!this.getValidToken()) {
       return;
     }
 
@@ -362,89 +395,106 @@ export class OrientationService {
         catchError(() => of(null))
       )
     }).subscribe(({ me, appointments, recommendations, notifications }) => {
-      if (me) {
-        if (me.preregistration_id) {
-          localStorage.setItem('smartcampus_prereg_id', String(me.preregistration_id));
-        } else {
-          localStorage.removeItem('smartcampus_prereg_id');
-        }
-        const uni: 'IIT' | 'ISB' = me.universite === 'ISB' ? 'ISB' : 'IIT';
-        const statutOrient = me.orientationStatut === 'Orientation ajustée'
-          ? 'Orientation ajustée'
-          : me.orientationStatut === 'Orientation validée'
-            ? 'Orientation validée'
-            : this.mapBackendStatutDossier(me.statut_dossier);
-        const topReco = recommendations && recommendations.length > 0 ? recommendations[0] : null;
-        const hasQcmScore = typeof me.qcm_score === 'number';
-        const hasPrereg = Boolean(me.preregistration_id || me.diplomeSouhaite);
-        const preregStatut: CandidatOrientation['statutPreinscription'] =
-          (me.preinscription_statut || '').toLowerCase().includes('refus')
-            ? 'À compléter'
-            : hasPrereg
-              ? 'Validée'
-              : 'En attente';
-
-        const mappedMe: CandidatOrientation = {
-          id: String(me.id),
-          nom: `${me.prenom || ''} ${me.nom || ''}`.trim() || me.email || 'Candidat',
-          email: me.email || '',
-          phone: me.telephone || '',
-          bac: me.dernierDiplomeObtenu || me.niveau_etudes || '',
-          universiteSouhaitee: uni,
-          filiereSouhaitee: me.diplomeSouhaite || '',
-          statutPreinscription: preregStatut,
-          statutOrientation: statutOrient,
-          orientationValidee: me.orientationValidee || undefined,
-          qcmPasse: hasQcmScore || statutOrient !== 'En attente QCM',
-          scoreQcm: hasQcmScore ? Math.round(me.qcm_score) : undefined,
-          niveauQcm: me.qcm_niveau || undefined,
-          dateQcm: me.qcm_date ? new Date(me.qcm_date).toLocaleDateString('fr-FR') : undefined,
-          recoFiliere: topReco?.formation_nom || me.diplomeSouhaite || undefined,
-          recoMatch: topReco?.score ? Math.round(topReco.score * 100) : undefined,
-          recommandationIA: topReco?.justification || undefined,
-          dateInscription: me.created_at ? new Date(me.created_at).toLocaleDateString('fr-FR') : ''
-        };
-        this.candidats.set([mappedMe]);
-
-        if (hasQcmScore) {
-          this.dernierResultatQCM.set({
-            candidatId: String(me.id),
-            candidatNom: mappedMe.nom,
-            date: mappedMe.dateQcm || new Date().toLocaleDateString('fr-FR'),
-            scoreGlobal: Math.round(me.qcm_score),
-            scoreParDomaine: {},
-            recommandationIA: topReco?.justification || `Évaluation enregistrée sur SmartCampus (score ${Math.round(me.qcm_score)}%).`,
-            filiereSuggeree: topReco?.formation_nom || me.diplomeSouhaite || '',
-            universiteSuggeree: uni,
-            niveau: (me.qcm_niveau || (me.qcm_score >= 70 ? 'Avancé' : me.qcm_score >= 40 ? 'Intermédiaire' : 'Débutant')) as ResultatQCM['niveau']
-          });
-        }
-      }
-
-      if (appointments !== null) {
-        const meCand = this.candidats()[0];
-        const mappedApts: Entretien[] = appointments.map(a => {
-          const dt = a.dateHeure ? new Date(a.dateHeure) : null;
-          return {
-            id: String(a.id),
-            candidatId: String(a.candidat_id),
-            candidatNom: meCand?.nom || this.authService.user()?.name || 'Candidat',
-            candidatEmail: meCand?.email || this.authService.user()?.email || '',
-            candidatPhone: meCand?.phone || '',
-            date: dt ? dt.toISOString().split('T')[0] : '',
-            heure: dt ? dt.toTimeString().slice(0, 5) : '09:00',
-            salleOuLien: a.salleOuLien || 'En ligne',
-            enseignantNom: 'Enseignant affecté',
-            statut: this.mapBackendAppointmentStatus(a.statut)
-          };
-        });
-        this.entretiens.set(mappedApts);
-      }
-
-      if (notifications !== null) {
-        this.notifications.set(this.mapBackendNotifications(notifications));
-      }
+      this.hydrateStudentData({ me, appointments, recommendations, notifications });
     });
+  }
+
+  hydrateStudentData(data: {
+    me: any;
+    appointments: any[] | null;
+    recommendations: any[] | null;
+    notifications: any[] | null;
+  }): void {
+    const { me, appointments, recommendations, notifications } = data;
+    if (me) {
+      this.currentPreregId = me.preregistration_id ? Number(me.preregistration_id) : null;
+      const uni: 'IIT' | 'ISB' = me.universite === 'ISB' ? 'ISB' : 'IIT';
+      const statutOrient = me.orientationStatut === 'Orientation ajustée'
+        ? 'Orientation ajustée'
+        : me.orientationStatut === 'Orientation validée'
+          ? 'Orientation validée'
+          : this.mapBackendStatutDossier(me.statut_dossier);
+      const topReco = recommendations && recommendations.length > 0 ? recommendations[0] : null;
+      const hasQcmScore = typeof me.qcm_score === 'number';
+      const hasPrereg = Boolean(me.preregistration_id || me.diplomeSouhaite);
+      const preregStatut: CandidatOrientation['statutPreinscription'] =
+        (me.preinscription_statut || '').toLowerCase().includes('refus')
+          ? 'À compléter'
+          : hasPrereg
+            ? 'Validée'
+            : 'En attente';
+
+      const mappedMe: CandidatOrientation = {
+        id: String(me.id),
+        nom: `${me.prenom || ''} ${me.nom || ''}`.trim() || me.email || 'Candidat',
+        email: me.email || '',
+        phone: me.telephone || '',
+        bac: me.dernierDiplomeObtenu || me.niveau_etudes || '',
+        universiteSouhaitee: uni,
+        filiereSouhaitee: me.diplomeSouhaite || '',
+        statutPreinscription: preregStatut,
+        statutOrientation: statutOrient,
+        orientationValidee: me.orientationValidee || undefined,
+        qcmPasse: hasQcmScore || statutOrient !== 'En attente QCM',
+        scoreQcm: hasQcmScore ? Math.round(me.qcm_score) : undefined,
+        niveauQcm: me.qcm_niveau || undefined,
+        dateQcm: me.qcm_date ? new Date(me.qcm_date).toLocaleDateString('fr-FR') : undefined,
+        recoFiliere: topReco?.formation_nom || me.diplomeSouhaite || undefined,
+        recoMatch: topReco?.score ? Math.round(topReco.score * 100) : undefined,
+        recommandationIA: topReco?.justification || undefined,
+        dateInscription: me.created_at ? new Date(me.created_at).toLocaleDateString('fr-FR') : ''
+      };
+      this.candidats.set([mappedMe]);
+
+      if (hasQcmScore) {
+        this.dernierResultatQCM.set({
+          candidatId: String(me.id),
+          candidatNom: mappedMe.nom,
+          date: mappedMe.dateQcm || new Date().toLocaleDateString('fr-FR'),
+          scoreGlobal: Math.round(me.qcm_score),
+          scoreParDomaine: {},
+          recommandationIA: topReco?.justification || `Évaluation enregistrée sur SmartCampus (score ${Math.round(me.qcm_score)}%).`,
+          filiereSuggeree: topReco?.formation_nom || me.diplomeSouhaite || '',
+          universiteSuggeree: uni,
+          niveau: (me.qcm_niveau || (me.qcm_score >= 70 ? 'Avancé' : me.qcm_score >= 40 ? 'Intermédiaire' : 'Débutant')) as ResultatQCM['niveau']
+        });
+      }
+    }
+
+    if (appointments !== null) {
+      const meCand = this.candidats()[0];
+      const mappedApts: Entretien[] = appointments.map(a => {
+        const dt = a.dateHeure ? new Date(a.dateHeure) : null;
+        const enseignantObj = a.enseignant;
+        const enseignantFullName = enseignantObj
+          ? `${enseignantObj.prenom || ''} ${enseignantObj.nom || ''}`.trim()
+          : '';
+        const enseignantNom =
+          a.enseignant_nom ||
+          a.enseignantNom ||
+          enseignantFullName ||
+          a.entretien?.enseignantNom ||
+          'Enseignant affecté';
+
+        return {
+          id: String(a.id),
+          candidatId: String(a.candidat_id),
+          candidatNom: meCand?.nom || this.authService.user()?.name || 'Candidat',
+          candidatEmail: meCand?.email || this.authService.user()?.email || '',
+          candidatPhone: meCand?.phone || '',
+          date: dt ? dt.toISOString().split('T')[0] : '',
+          heure: dt ? dt.toTimeString().slice(0, 5) : '09:00',
+          salleOuLien: a.salleOuLien || 'En ligne',
+          enseignantNom,
+          statut: this.mapBackendAppointmentStatus(a.statut)
+        };
+      });
+      this.entretiens.set(mappedApts);
+    }
+
+    if (notifications !== null) {
+      this.notifications.set(this.mapBackendNotifications(notifications));
+    }
   }
 
   private mapBackendNotifications(notifications: any[]): NotificationCandidat[] {
@@ -478,8 +528,7 @@ export class OrientationService {
   }
 
   loadMyNotifications(): void {
-    const token = localStorage.getItem('unihelp_token');
-    if (!token || token.startsWith('static-token-')) {
+    if (!this.getValidToken()) {
       return;
     }
     this.http.get<any[]>(`${this.apiV1}/notifications`, {
@@ -497,8 +546,7 @@ export class OrientationService {
     proposedDate?: string,
     motif?: string
   ): Observable<any> {
-    const token = localStorage.getItem('unihelp_token');
-    if (!token || token.startsWith('static-token-') || !/^\d+$/.test(appointmentId)) {
+    if (!this.getValidToken() || !/^\d+$/.test(appointmentId)) {
       return of(null);
     }
     return this.http.post<any>(
@@ -528,8 +576,7 @@ export class OrientationService {
   }
 
   getMyCandidateProfile() {
-    const token = localStorage.getItem('unihelp_token');
-    if (!token || token.startsWith('static-token-')) {
+    if (!this.getValidToken()) {
       return of(null);
     }
     return this.http.get<any>(`${this.apiV1}/candidates/me`, {
@@ -538,8 +585,7 @@ export class OrientationService {
   }
 
   updateMyCandidateProfile(payload: Record<string, any>) {
-    const token = localStorage.getItem('unihelp_token');
-    if (!token || token.startsWith('static-token-')) {
+    if (!this.getValidToken()) {
       return of(null);
     }
     return this.http.patch<any>(`${this.apiV1}/candidates/me/profile`, payload, {
@@ -548,9 +594,9 @@ export class OrientationService {
   }
 
   createPreregistrationBackend(formationId: number, consentRgpd = true) {
-    const userToken = localStorage.getItem('unihelp_token');
-    const isRealUserToken = Boolean(userToken && !userToken.startsWith('static-token-'));
-    const visitorToken = localStorage.getItem('smartcampus_visitor_token');
+    const userToken = this.getValidToken();
+    const isRealUserToken = Boolean(userToken);
+    const visitorToken = sessionStorage.getItem('smartcampus_visitor_token');
 
     const token$ = isRealUserToken
       ? of(userToken)
@@ -559,7 +605,7 @@ export class OrientationService {
         : this.http.post<{ session_token: string }>(`${this.apiV1}/auth/sessions/anonymous`, {}).pipe(
           map(res => {
             if (res?.session_token) {
-              localStorage.setItem('smartcampus_visitor_token', res.session_token);
+              sessionStorage.setItem('smartcampus_visitor_token', res.session_token);
               return res.session_token;
             }
             return null;
@@ -577,7 +623,7 @@ export class OrientationService {
       }),
       map(res => {
         if (res?.id) {
-          localStorage.setItem('smartcampus_prereg_id', String(res.id));
+          this.currentPreregId = Number(res.id);
         }
         return res;
       }),
@@ -637,8 +683,7 @@ export class OrientationService {
   }
 
   getAdminCandidates(orientes?: boolean) {
-    const token = localStorage.getItem('unihelp_token');
-    if (!token || token.startsWith('static-token-')) {
+    if (!this.getValidToken()) {
       return of(null);
     }
     const params: Record<string, string> = {};
@@ -652,8 +697,7 @@ export class OrientationService {
   }
 
   getQcmResults(): Observable<CandidatOrientation[] | null> {
-    const token = localStorage.getItem('unihelp_token');
-    if (!token || token.startsWith('static-token-')) {
+    if (!this.getValidToken()) {
       return of(null);
     }
     return this.http.get<any[]>(`${this.apiV1}/qcm/results`, {
@@ -687,8 +731,7 @@ export class OrientationService {
   }
 
   getCandidateQcmDetail(candidateId: string): Observable<{ questions: QuestionQCM[]; answers: Record<number, number> } | null> {
-    const token = localStorage.getItem('unihelp_token');
-    if (!token || token.startsWith('static-token-') || !/^\d+$/.test(candidateId)) {
+    if (!this.getValidToken() || !/^\d+$/.test(candidateId)) {
       return of(null);
     }
     return this.http.get<any>(`${this.apiV1}/qcm/candidate/${candidateId}`, {
@@ -702,10 +745,12 @@ export class OrientationService {
         const answers: Record<number, number> = {};
         const questions: QuestionQCM[] = res.questions.map((q: any) => {
           const reps = Array.isArray(q.reponses) ? q.reponses : [];
-          const optCount = Math.max(4, reps.length);
-          const options = Array.from({ length: optCount }, (_, i) => `Option ${letters[i] || (i + 1)}`);
+          const optCount = Math.max(reps.length, 1);
+          const options = reps.length > 0
+            ? reps.map((r: any, i: number) => String(r?.contenu || `Option ${letters[i] || (i + 1)}`))
+            : letters.slice(0, 4).map(l => `Option ${l}`);
           const rawCorrect = typeof q.correctReponse === 'number' ? q.correctReponse - 1 : 0;
-          const bonneReponseIndex = Math.max(0, Math.min(optCount - 1, rawCorrect));
+          const bonneReponseIndex = Math.max(0, Math.min(options.length - 1, rawCorrect));
 
           const selectedIdx = reps.findIndex((r: any) => r.estSelectionne === true);
           if (selectedIdx >= 0) {
@@ -716,6 +761,7 @@ export class OrientationService {
             id: q.id,
             question: q.contenu,
             options,
+            optionIds: reps.map((r: any) => Number(r.id)).filter((id: number) => !Number.isNaN(id)),
             bonneReponseIndex,
             domaine: q.categorie || 'Général',
             difficulte: q.niveau || 'Moyen',
@@ -742,9 +788,8 @@ export class OrientationService {
   }
 
   startOrLoadBackendQcm(universite: 'IIT' | 'ISB', filiereSouhaitee?: string) {
-    const token = localStorage.getItem('unihelp_token');
-    if (!token || token.startsWith('static-token-')) {
-      return of(null);
+    if (!this.getValidToken()) {
+      return throwError(() => new Error('Authentification requise pour accéder au QCM.'));
     }
 
     const headers = this.getAuthHeaders();
@@ -754,7 +799,7 @@ export class OrientationService {
         if (me?.qcm_id) {
           return this.http.get<any>(`${this.apiV1}/qcm/${me.qcm_id}`, { headers });
         }
-        const existingPreregId = Number(me?.preregistration_id || localStorage.getItem('smartcampus_prereg_id') || '0');
+        const existingPreregId = Number(me?.preregistration_id || this.currentPreregId || 0);
         const resolvedFormationId = this.resolveFormationId(universite, filiereSouhaitee || me?.diplomeSouhaite);
 
         const ensurePrereg$ = existingPreregId > 0
@@ -764,7 +809,7 @@ export class OrientationService {
             consent_rgpd: true
           }, { headers }).pipe(
             map(prereg => {
-              localStorage.setItem('smartcampus_prereg_id', String(prereg.id));
+              this.currentPreregId = Number(prereg.id);
               return prereg.id as number;
             })
           );
@@ -783,33 +828,59 @@ export class OrientationService {
           )
         );
       }),
-      map(qcmRes => {
-        if (!qcmRes || !qcmRes.questions) return null;
-        const letters = ['A', 'B', 'C', 'D'];
-        const mappedQuestions: QuestionQCM[] = qcmRes.questions.map((q: any) => ({
-          id: q.id,
-          universite,
-          question: q.contenu,
-          domaine: (q.categorie || 'Algorithmique') as any,
-          difficulte: (q.niveau || 'Intermédiaire') as any,
-          options: letters.map(l => `Option ${l}`),
-          bonneReponseIndex: 0,
-          explication: ''
-        }));
-        return {
-          qcmId: qcmRes.id as number,
-          score: qcmRes.score as number | null,
-          niveau: qcmRes.niveau as string | null,
-          datePassation: qcmRes.datePassation as string | null,
-          questions: mappedQuestions
-        };
+      switchMap(qcmRes => {
+        if (!qcmRes || !qcmRes.questions) {
+          return throwError(() => new Error('Aucune question retournée par le serveur QCM.'));
+        }
+        const hasScore = qcmRes.score !== null && qcmRes.score !== undefined;
+        const result$ = hasScore
+          ? this.http.get<any>(`${this.apiV1}/qcm/${qcmRes.id}/result`, { headers }).pipe(catchError(() => of(null)))
+          : of(null);
+
+        return result$.pipe(
+          map(savedResult => {
+            const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
+            const mappedQuestions: QuestionQCM[] = qcmRes.questions.map((q: any) => {
+              const reps = Array.isArray(q.reponses) ? q.reponses : [];
+              const options = reps.length > 0
+                ? reps.map((r: any, idx: number) => String(r?.contenu || `Option ${letters[idx] || (idx + 1)}`))
+                : letters.slice(0, 4).map(l => `Option ${l}`);
+              const optionIds = reps.map((r: any) => Number(r.id)).filter((id: number) => !Number.isNaN(id));
+
+              return {
+                id: q.id,
+                universite,
+                question: q.contenu,
+                domaine: (q.categorie || 'Algorithmique & Code') as any,
+                difficulte: (q.niveau || 'Intermédiaire') as any,
+                options,
+                optionIds,
+                bonneReponseIndex: 0,
+                explication: ''
+              };
+            });
+
+            const details = savedResult?.details || {};
+            return {
+              qcmId: qcmRes.id as number,
+              score: qcmRes.score as number | null,
+              niveau: qcmRes.niveau as string | null,
+              datePassation: qcmRes.datePassation as string | null,
+              scoreParDomaine: (details.score_par_domaine || {}) as Record<string, number>,
+              filiereSuggeree: (details.filiere_suggeree || '') as string,
+              universiteSuggeree: (details.universite_suggeree === 'ISB' ? 'ISB' : universite) as 'IIT' | 'ISB',
+              recommandationIA: (details.recommandation_ia || '') as string,
+              questions: mappedQuestions
+            };
+          })
+        );
       }),
       catchError(err => {
         if (err?.status === 401 || err?.status === 403) {
           this.authService.logout();
           this.router.navigate(['/login']);
         }
-        return of(null);
+        return throwError(() => err);
       })
     );
   }
@@ -823,36 +894,45 @@ export class OrientationService {
   ) {
     const headers = this.getAuthHeaders();
     const payload = {
-      reponses: questions.map(q => ({
-        question_id: q.id,
-        estSelectionne: reponses[q.id] !== undefined
-      }))
+      reponses: questions.map(q => {
+        const selectedIdx = reponses[q.id];
+        const reponseId = selectedIdx !== undefined ? q.optionIds?.[selectedIdx] : undefined;
+        return {
+          question_id: q.id,
+          reponse_id: reponseId ?? null,
+          selected_index: selectedIdx !== undefined ? selectedIdx : null,
+          estSelectionne: selectedIdx !== undefined
+        };
+      })
     };
 
     return this.http.post<any>(`${this.apiV1}/qcm/${qcmId}/answers`, payload, { headers }).pipe(
-      switchMap(ansRes =>
-        this.http.get<any>(`${this.apiV1}/qcm/${qcmId}/result`, { headers }).pipe(
-          catchError(() => of(ansRes))
-        )
-      ),
       map(res => {
+        const details = res?.details || {};
         const score = Math.round(res?.score ?? 0);
         const niveau = (res?.niveau || (score >= 70 ? 'Avancé' : score >= 40 ? 'Intermédiaire' : 'Débutant')) as ResultatQCM['niveau'];
+        const uniRes: 'IIT' | 'ISB' = details.universite_suggeree === 'ISB' ? 'ISB' : (details.universite_suggeree === 'IIT' ? 'IIT' : universite);
         const resultat: ResultatQCM = {
           candidatId: this.authService.user()?.id || '',
           candidatNom: nomCandidat,
           date: res?.datePassation ? new Date(res.datePassation).toLocaleDateString('fr-FR') : new Date().toLocaleDateString('fr-FR'),
           scoreGlobal: score,
-          scoreParDomaine: {},
-          recommandationIA: `Évaluation enregistrée sur SmartCampus (score ${score}%).`,
-          filiereSuggeree: '',
-          universiteSuggeree: universite,
+          scoreParDomaine: (details.score_par_domaine || {}) as Record<string, number>,
+          recommandationIA: details.recommandation_ia || `Évaluation enregistrée sur SmartCampus (score ${score}%).`,
+          filiereSuggeree: details.filiere_suggeree || '',
+          universiteSuggeree: uniRes,
           niveau
         };
         this.dernierResultatQCM.set(resultat);
         return resultat;
       }),
-      catchError(() => of(null))
+      catchError(err => {
+        if (err?.status === 401 || err?.status === 403) {
+          this.authService.logout();
+          this.router.navigate(['/login']);
+        }
+        return throwError(() => err);
+      })
     );
   }
 
@@ -909,22 +989,6 @@ export class OrientationService {
     });
   }
 
-  soumettreQCM(reponses: Record<number, number>, nomCandidat: string, universite: 'IIT' | 'ISB' = 'IIT'): ResultatQCM {
-    const resultat: ResultatQCM = {
-      candidatId: this.authService.user()?.id || '',
-      candidatNom: nomCandidat,
-      date: new Date().toLocaleDateString('fr-FR'),
-      scoreGlobal: 0,
-      scoreParDomaine: {},
-      recommandationIA: '',
-      filiereSuggeree: '',
-      universiteSuggeree: universite,
-      niveau: 'Débutant'
-    };
-    this.dernierResultatQCM.set(resultat);
-    return resultat;
-  }
-
   validerOrientation(candidatId: string, filiereChoisie: string) {
     this.candidats.update(list => list.map(c => {
       if (c.id === candidatId) {
@@ -937,8 +1001,7 @@ export class OrientationService {
       return c;
     }));
 
-    const token = localStorage.getItem('unihelp_token');
-    if (token && !token.startsWith('static-token-') && /^\d+$/.test(candidatId)) {
+    if (this.getValidToken() && /^\d+$/.test(candidatId)) {
       this.http.post(
         `${this.apiV1}/candidates/${candidatId}/validate-orientation`,
         {
@@ -963,8 +1026,7 @@ export class OrientationService {
       return c;
     }));
 
-    const token = localStorage.getItem('unihelp_token');
-    if (token && !token.startsWith('static-token-') && /^\d+$/.test(candidatId)) {
+    if (this.getValidToken() && /^\d+$/.test(candidatId)) {
       this.http.post(
         `${this.apiV1}/candidates/${candidatId}/validate-orientation`,
         {
@@ -978,8 +1040,7 @@ export class OrientationService {
   }
 
   planifierEntretien(candidat: CandidatOrientation, date: string, heure: string, lieu: string, enseignant: string) {
-    const token = localStorage.getItem('unihelp_token');
-    if (!token || token.startsWith('static-token-') || !/^\d+$/.test(candidat.id)) {
+    if (!this.getValidToken() || !/^\d+$/.test(candidat.id)) {
       return;
     }
 
@@ -1040,8 +1101,7 @@ export class OrientationService {
       this.validerOrientation(candId, orientationFinale);
     }
 
-    const token = localStorage.getItem('unihelp_token');
-    if (token && !token.startsWith('static-token-') && /^\d+$/.test(entretienId)) {
+    if (this.getValidToken() && /^\d+$/.test(entretienId)) {
       this.http.post(
         `${this.apiV1}/appointments/${entretienId}/outcome`,
         {
@@ -1055,8 +1115,7 @@ export class OrientationService {
 
   marquerNotifLue(id: string) {
     this.notifications.update(list => list.map(notif => notif.id === id ? { ...notif, lue: true } : notif));
-    const token = localStorage.getItem('unihelp_token');
-    if (token && !token.startsWith('static-token-') && /^\d+$/.test(id)) {
+    if (this.getValidToken() && /^\d+$/.test(id)) {
       this.http.patch(`${this.apiV1}/notifications/${id}/read`, {}, {
         headers: this.getAuthHeaders()
       }).pipe(catchError(() => of(null))).subscribe();
@@ -1066,8 +1125,7 @@ export class OrientationService {
   marquerToutesNotifsLues() {
     const unreadIds = this.notifications().filter(n => !n.lue && /^\d+$/.test(n.id)).map(n => n.id);
     this.notifications.update(list => list.map(n => ({ ...n, lue: true })));
-    const token = localStorage.getItem('unihelp_token');
-    if (token && !token.startsWith('static-token-')) {
+    if (this.getValidToken()) {
       unreadIds.forEach(id => {
         this.http.patch(`${this.apiV1}/notifications/${id}/read`, {}, {
           headers: this.getAuthHeaders()

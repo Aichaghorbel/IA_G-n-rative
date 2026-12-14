@@ -4,7 +4,7 @@ import { Router, NavigationEnd } from '@angular/router';
 import { LucideAngularModule } from 'lucide-angular';
 import { filter } from 'rxjs/operators';
 import { FormsModule } from '@angular/forms';
-import { ChatbotService, Message, MessageType, FormType } from '../../services/chatbot.service';
+import { ChatbotService, Message, MessageType } from '../../services/chatbot.service';
 import { AuthService } from '../../services/auth.service';
 
 // Web Speech API type declarations
@@ -47,20 +47,26 @@ export class ChatbotFabComponent implements OnDestroy {
 
   /* ── Delegated signals/computed ── */
   isTyping = this.chatbotService.isTyping;
+  messages = this.chatbotService.messages;
+  showEmptyState = computed(() => this.chatbotService.messages().length === 0);
 
-  messages = computed(() => {
-    const list = this.chatbotService.messages();
-    if (list.length === 0) {
-      // simulated welcome message when discussion is brand new
-      return [{
-        id: 'welcome-msg',
-        text: 'Bonjour ! Je suis votre assistant SmartCampus. Comment puis-je vous aider ?',
-        sender: 'ai' as const,
-        timestamp: new Date()
-      } as Message];
-    }
-    return list;
-  });
+  quickOptions = [
+    {
+      icon: 'help-circle',
+      title: 'Étapes d’admission & entretien SmartCampus',
+      prompt: "Quelles sont les étapes du parcours d'admission via la plateforme SmartCampus AI et combien de temps dure l'entretien ?",
+    },
+    {
+      icon: 'coins',
+      title: 'Frais d’inscription & réduction paiement intégral',
+      prompt: "Existe-t-il une réduction en cas de paiement intégral des frais de scolarité à l'IIT, et quelle est la politique de majoration et de remboursement ?",
+    },
+    {
+      icon: 'help-circle',
+      title: 'Licences éligibles au Cycle Ingénieur IIT',
+      prompt: "Quelles licences permettent d'intégrer le Cycle Ingénieur Génie Informatique à l'IIT selon le règlement officiel ?",
+    },
+  ];
 
   constructor() {
     // Check initial route
@@ -153,24 +159,6 @@ export class ChatbotFabComponent implements OnDestroy {
   refreshMessage(msgId: string) {
     this.chatbotService.regenerateMessage(msgId);
     this.showToast("Régénération du message...");
-  }
-
-  /* ── Form actions ── */
-  updateFormField(msgId: string, fieldName: string, value: string) {
-    this.chatbotService.updateFormField(msgId, fieldName, value);
-  }
-
-  submitForm(msg: Message) {
-    this.chatbotService.submitForm(msg);
-    this.scrollToBottom();
-  }
-
-  getFormTitle(formType: FormType | undefined): string {
-    if (formType === 'attestation') return "Demande d'attestation";
-    if (formType === 'reclamation') return 'Réclamation de note';
-    if (formType === 'stage')       return 'Demande de stage';
-    if (formType === 'absence')     return "Justification d'absence";
-    return 'Formulaire';
   }
 
   /* ── Edit Message actions ── */
@@ -319,14 +307,12 @@ export class ChatbotFabComponent implements OnDestroy {
   getTypeBadgeClass(type: MessageType | undefined): string {
     if (type === 'resume') return 'badge-resume';
     if (type === 'question') return 'badge-question';
-    if (type === 'form') return 'badge-form';
     return 'badge-normal';
   }
 
   getTypeBadgeLabel(type: MessageType | undefined): string {
-    if (type === 'resume') return 'RÉSUMÉ DÉTECTÉ';
+    if (type === 'resume') return 'RÉPONSE SMARTCAMPUS';
     if (type === 'question') return 'QUESTION DÉTECTÉE';
-    if (type === 'form') return 'FORMULAIRE DÉTECTÉ';
     return '';
   }
 

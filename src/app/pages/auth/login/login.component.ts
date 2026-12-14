@@ -4,7 +4,7 @@ import { Router, RouterModule } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule, Mail, Lock, Loader2 } from 'lucide-angular';
 import { UniHelpLogoComponent } from '../../../components/uni-help-logo/uni-help-logo.component';
-import { AuthService, Role } from '../../../services/auth.service';
+import { AuthService } from '../../../services/auth.service';
 
 @Component({
   selector: 'app-login',
@@ -21,17 +21,6 @@ export class LoginComponent {
 
   constructor(private authService: AuthService, private router: Router) {}
 
-  detectRole(email: string): Role {
-    const lower = email.toLowerCase();
-    if (lower.includes('@admin') || lower.includes('admin')) {
-      return 'admin';
-    }
-    if (lower.includes('@enseignant') || lower.includes('enseignant') || lower.includes('@prof') || lower.includes('prof')) {
-      return 'enseignant';
-    }
-    return 'student';
-  }
-
   async handleSubmit(e?: Event) {
     if (e) e.preventDefault();
     this.error.set('');
@@ -44,8 +33,10 @@ export class LoginComponent {
     this.isSubmitting.set(true);
     try {
       await this.authService.login(this.email, this.password);
-      const user = this.authService.user();
-      const role = user?.role || this.detectRole(this.email);
+      const role = this.authService.user()?.role;
+      if (!role) {
+        throw new Error('Rôle utilisateur introuvable depuis le serveur.');
+      }
 
       if (role === 'student') {
         this.router.navigate(['/student/dashboard']);

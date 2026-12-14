@@ -19,6 +19,15 @@
     Chargement de votre évaluation QCM en cours...
   </div>
 
+  <!-- Error Banner -->
+  <div *ngIf="qcmError()" class="bg-red-50 border border-red-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 text-sm text-red-700">
+    <span>{{ qcmError() }}</span>
+    <button *ngIf="questions.length === 0" type="button" (click)="loadBackendQcm()"
+      class="px-3.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold cursor-pointer">
+      Réessayer
+    </button>
+  </div>
+
   <!-- Quiz In Progress -->
   <div *ngIf="!isCompleted() && questions.length > 0" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden p-6 md:p-8">
     
@@ -78,8 +87,9 @@
 
       <button 
         (click)="questionSuivante()"
-        class="px-6 py-2.5 rounded-xl text-xs font-bold bg-[#1d4b99] hover:bg-[#153c80] text-white shadow-sm transition-all flex items-center gap-2">
-        <span>{{ currentIndex() === questions.length - 1 ? 'Terminer le test' : 'Suivante' }}</span>
+        [disabled]="isSubmitting()"
+        class="px-6 py-2.5 rounded-xl text-xs font-bold bg-[#1d4b99] hover:bg-[#153c80] disabled:opacity-50 text-white shadow-sm transition-all flex items-center gap-2">
+        <span>{{ currentIndex() === questions.length - 1 ? (isSubmitting() ? 'Enregistrement...' : 'Terminer le test') : 'Suivante' }}</span>
         <lucide-icon *ngIf="currentIndex() < questions.length - 1" name="chevron-right" class="w-4 h-4"></lucide-icon>
       </button>
     </div>

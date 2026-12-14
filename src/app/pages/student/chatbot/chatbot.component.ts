@@ -13,7 +13,15 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { LucideAngularModule } from 'lucide-angular';
 import { animate, style, transition, trigger } from '@angular/animations';
-import { ChatbotService, Message, Conversation, MessageType, FormType, FormField } from '../../../services/chatbot.service';
+import { ChatbotService, Message, MessageType } from '../../../services/chatbot.service';
+import { OrientationService } from '../../../services/orientation.service';
+import { AuthService } from '../../../services/auth.service';
+
+interface CandidateOption {
+  category: string;
+  title: string;
+  prompt: string;
+}
 
 /* ─── Component ──────────────────────────────────────────────────────────── */
 @Component({
@@ -60,6 +68,8 @@ export class ChatbotComponent implements AfterViewChecked, AfterViewInit {
   @ViewChild('textarea') textareaRef!: ElementRef;
 
   private chatbotService = inject(ChatbotService);
+  private orientationService = inject(OrientationService);
+  private authService = inject(AuthService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
 
@@ -68,7 +78,7 @@ export class ChatbotComponent implements AfterViewChecked, AfterViewInit {
   /* ── Local Component UI State ── */
   inputValue = '';
   toast = signal<string | null>(null);
-  showAdminDropdown = signal<boolean>(false);
+  candidateMe = signal<any | null>(null);
   contextMenuId = signal<string | null>(null);
   renamingId = signal<string | null>(null);
   renamingValue = '';
@@ -89,16 +99,27 @@ export class ChatbotComponent implements AfterViewChecked, AfterViewInit {
   favoriteConversations = this.chatbotService.favoriteConversations;
   todayConversations = this.chatbotService.todayConversations;
   hierConversations = this.chatbotService.hierConversations;
+  olderConversations = this.chatbotService.olderConversations;
   showEmptyState = this.chatbotService.showEmptyState;
 
-  /* ── Admin options ── */
-  adminOptions = [
-    'Inscription au semestre',
-    "Demande d'attestation",
-    'Procédure de rattrapage',
-    "Justification d'absence",
-    'Demande de stage',
-  ];
+  /* ── 3 questions clés issues des tests RAG ── */
+  candidateOptions = computed<CandidateOption[]>(() => [
+    {
+      category: 'Admissions & parcours',
+      title: 'Étapes d’admission & entretien SmartCampus',
+      prompt: "Quelles sont les étapes du parcours d'admission via la plateforme SmartCampus AI et combien de temps dure l'entretien ?",
+    },
+    {
+      category: 'Tarifs & paiement IIT',
+      title: 'Frais d’inscription & réduction paiement intégral',
+      prompt: "Existe-t-il une réduction en cas de paiement intégral des frais de scolarité à l'IIT, et quelle est la politique de majoration et de remboursement ?",
+    },
+    {
+      category: 'Prérequis & équivalences',
+      title: 'Licences éligibles au Cycle Ingénieur IIT',
+      prompt: "Quelles licences permettent d'intégrer le Cycle Ingénieur Génie Informatique à l'IIT selon le règlement officiel ?",
+    },
+  ]);
 
   /* ── Lifecycle ── */
   private shouldScroll = false;
@@ -111,6 +132,12 @@ export class ChatbotComponent implements AfterViewChecked, AfterViewInit {
   }
 
   ngAfterViewInit() {
+    this.orientationService.loadFormations();
+    if (this.authService.user()?.role === 'student') {
+      this.orientationService.getMyCandidateProfile().subscribe(me => {
+        if (me) this.candidateMe.set(me);
+      });
+    }
     this.chatbotService.loadConversations();
     const keepSession = this.route.snapshot.queryParamMap.get('keepSession') === '1';
     if (this.isVisitorMode() && !keepSession) {
@@ -165,9 +192,16 @@ export class ChatbotComponent implements AfterViewChecked, AfterViewInit {
   /* ── Send message ── */
   sendMessage(text: string) {
     if (!text.trim()) return;
-    this.showAdminDropdown.set(false);
     this.chatbotService.sendMessage(text);
     this.shouldScroll = true;
+  }
+
+  getOptionIcon(category: string): string {
+    const c = (category || '').toLowerCase();
+    if (c.includes('profil') || c.includes('projet')) return 'sparkles';
+    if (c.includes('programme') || c.includes('formation')) return 'graduation-cap';
+    if (c.includes('tarif')) return 'coins';
+    return 'help-circle';
   }
 
   /**
@@ -196,25 +230,10 @@ export class ChatbotComponent implements AfterViewChecked, AfterViewInit {
     }
   }
 
-  /* ── Form actions ── */
-  updateFormField(msgId: string, fieldName: string, value: string) {
-    this.chatbotService.updateFormField(msgId, fieldName, value);
-  }
-
-  getFormData(msgId: string): Record<string, string> {
-    return this.chatbotService.getFormData(msgId);
-  }
-
-  submitForm(msg: Message) {
-    this.chatbotService.submitForm(msg);
-    this.shouldScroll = true;
-  }
-
   /* ── Conversation management ── */
   startNewConversation() {
     this.chatbotService.startNewConversation();
     this.inputValue = '';
-    this.showAdminDropdown.set(false);
     this.cancelEdit();
   }
 
@@ -467,22 +486,12 @@ export class ChatbotComponent implements AfterViewChecked, AfterViewInit {
 
   getTypeBadgeClass(type: MessageType | undefined): string {
     if (type === 'question') return 'bg-emerald-100 text-emerald-700';
-    if (type === 'form')     return 'bg-blue-100 text-blue-700';
     return 'bg-purple-100 text-purple-700';
   }
 
   getTypeBadgeLabel(type: MessageType | undefined): string {
-    if (type === 'question') return 'Question détectée';
-    if (type === 'form')     return 'Formulaire détecté';
-    return 'Résumé détecté';
-  }
-
-  getFormTitle(formType: FormType | undefined): string {
-    if (formType === 'attestation') return "Demande d'attestation";
-    if (formType === 'reclamation') return 'Réclamation de note';
-    if (formType === 'stage')       return 'Demande de stage';
-    if (formType === 'absence')     return "Justification d'absence";
-    return 'Formulaire';
+    if (type === 'question') return 'Question & réponse vérifiée';
+    return 'Réponse SmartCampus';
   }
 
   /* Track-by helpers */

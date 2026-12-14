@@ -52,11 +52,8 @@ const TRANSLATIONS: Record<string, Record<string, string>> = {
   providedIn: 'root'
 })
 export class SettingsService {
-  private readonly LANG_KEY = 'smartcampus_lang';
-  private readonly DARK_KEY = 'smartcampus_dark_mode';
-
-  selectedLang = signal<string>(localStorage.getItem(this.LANG_KEY) || 'fr');
-  isDarkMode = signal<boolean>(localStorage.getItem(this.DARK_KEY) === 'true');
+  selectedLang = signal<string>('fr');
+  isDarkMode = signal<boolean>(false);
   t = computed(() => TRANSLATIONS[this.selectedLang()] || TRANSLATIONS['fr']);
 
   constructor() {
@@ -65,8 +62,6 @@ export class SettingsService {
     effect(() => {
       const lang = this.selectedLang();
       const dark = this.isDarkMode();
-      localStorage.setItem(this.LANG_KEY, lang);
-      localStorage.setItem(this.DARK_KEY, String(dark));
       this.applySettings(lang, dark);
     });
   }

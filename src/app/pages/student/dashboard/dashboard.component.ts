@@ -1,4 +1,4 @@
-import { Component, signal, inject, AfterViewInit, OnDestroy, OnInit } from '@angular/core';
+import { Component, signal, computed, inject, AfterViewInit, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterModule } from '@angular/router';
 import { LucideAngularModule } from 'lucide-angular';
@@ -28,18 +28,18 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
   dernierQCM = this.orientationService.dernierResultatQCM;
 
   // Récupère les données du candidat connecté
-  monCandidat = (): CandidatOrientation | null => {
+  monCandidat = computed<CandidatOrientation | null>(() => {
     const u = this.user();
     if (!u) return null;
     return this.candidats().find(c => c.email.toLowerCase() === u.email.toLowerCase()) || this.candidats()[0] || null;
-  };
+  });
 
   // Récupère le prochain entretien du candidat
-  monRendezVous = (): Entretien | null => {
+  monRendezVous = computed<Entretien | null>(() => {
     const cand = this.monCandidat();
     if (!cand) return this.entretiens()[0] || null;
     return this.entretiens().find(e => e.candidatEmail.toLowerCase() === cand.email.toLowerCase()) || this.entretiens()[0] || null;
-  };
+  });
 
   handleNotifClick(notif: NotificationCandidat) {
     const titreLower = notif.titre.toLowerCase();
@@ -68,21 +68,15 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
 
   favoriteMessages: Array<{ id: number; text: string; source: string; time: string }> = [];
 
-  progressionData = [
-    { name: 'Conversations IA', value: 0 },
-    { name: 'Recommandations', value: 0 },
-    { name: 'QCM', value: 0 },
-    { name: 'Entretiens', value: 0 }
-  ];
-
-  progressionTab = signal<'bar' | 'pie'>('pie');
-  private progChart: Chart | null = null;
-  private PROGRESSION_COLORS = ['#1d4b99', '#5a8dee', '#8db2edff', '#bdd9f4ff'];
-
   ngOnInit() {
-    this.orientationService.loadStudentData();
     this.dashboardService.getStudentDashboard().subscribe(data => {
       if (data) {
+        this.orientationService.hydrateStudentData({
+          me: data.profile,
+          appointments: data.appointments,
+          recommendations: data.recommendations,
+          notifications: data.notifications
+        });
         if (data.weeklyData) {
           this.weeklyData = data.weeklyData.map((w: any) => ({ day: w.name, messages: w.messages, activite: w.activite }));
           if (this.chartTab() === 'semaine') {
@@ -95,9 +89,6 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
             this.activityData = this.monthlyData;
           }
         }
-        if (data.progressionData) {
-          this.progressionData = data.progressionData;
-        }
         if (data.recentActivity) {
           this.recentActivity = data.recentActivity;
         }
@@ -105,22 +96,17 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
           this.favoriteMessages = data.favoriteMessages;
         }
         this.renderChart();
-        this.renderProgressionChart();
       }
     });
   }
 
   ngAfterViewInit() {
     this.renderChart();
-    this.renderProgressionChart();
   }
 
   ngOnDestroy() {
     if (this.chart) {
       this.chart.destroy();
-    }
-    if (this.progChart) {
-      this.progChart.destroy();
     }
   }
 
@@ -201,77 +187,76 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
     setTimeout(() => this.renderChart(), 0);
   }
 
-  setProgressionTab(tab: 'bar' | 'pie') {
-    this.progressionTab.set(tab);
-    setTimeout(() => this.renderProgressionChart(), 0);
+  orientationSteps = computed<Array<{
+    title: string;
+    detail: string;
+    done: boolean;
+    inProgress: boolean;
+    route?: string;
+    action?: 'rdv';
+  }>>(() => {
+    const cand = this.monCandidat();
+    const rdv = this.monRendezVous();
+
+    const preinscriptionDone = cand?.statutPreinscription === 'Validée';
+    const qcmDone = Boolean(cand?.qcmPasse || cand?.scoreQcm != null);
+    const rdvDone = rdv?.statut === 'Terminé';
+    const orientationDone =
+      cand?.statutOrientation === 'Orientation validée' ||
+      cand?.statutOrientation === 'Orientation ajustée';
+
+    return [
+      {
+        title: 'Préinscription',
+        detail: cand?.filiereSouhaitee || cand?.statutPreinscription || 'En attente',
+        done: preinscriptionDone,
+        inProgress: cand?.statutPreinscription === 'À compléter',
+        route: '/student/preinscription'
+      },
+      {
+        title: 'Test QCM adaptatif',
+        detail: cand?.scoreQcm != null
+          ? `Score : ${cand.scoreQcm}%`
+          : (cand?.qcmPasse ? 'Complété' : 'À passer'),
+        done: qcmDone,
+        inProgress: false,
+        route: '/student/qcm'
+      },
+      {
+        title: 'Entretien d’orientation',
+        detail: rdv
+          ? `${rdv.statut}${rdv.date ? ' · ' + rdv.date : ''}`
+          : 'À programmer',
+        done: rdvDone,
+        inProgress: Boolean(rdv && rdv.statut !== 'Terminé' && rdv.statut !== 'Annulé'),
+        action: 'rdv'
+      },
+      {
+        title: 'Orientation validée',
+        detail: cand?.orientationValidee || cand?.statutOrientation || 'En attente',
+        done: orientationDone,
+        inProgress: Boolean(cand && !orientationDone && (qcmDone || rdv))
+      }
+    ];
+  });
+
+  progressionPercent = computed<number>(() => {
+    const steps = this.orientationSteps();
+    if (steps.length === 0) return 0;
+    const doneCount = steps.filter(s => s.done).length;
+    return Math.round((doneCount / steps.length) * 100);
+  });
+
+  trackByStepTitle(_index: number, step: { title: string }): string {
+    return step.title;
   }
 
-  renderProgressionChart() {
-    const canvas = document.getElementById('progressionChart') as HTMLCanvasElement;
-    if (!canvas) return;
-
-    if (this.progChart) {
-      this.progChart.destroy();
+  onStepClick(step: { route?: string; action?: 'rdv' }) {
+    if (step.route) {
+      this.router.navigate([step.route]);
+    } else if (step.action === 'rdv') {
+      this.ouvrirMonRendezVous();
     }
-
-    const type = this.progressionTab() === 'bar' ? 'bar' : 'pie';
-    
-    this.progChart = new Chart(canvas, {
-      type: type,
-      data: {
-        labels: this.progressionData.map(d => d.name),
-        datasets: [{
-          data: this.progressionData.map(d => d.value),
-          backgroundColor: this.PROGRESSION_COLORS,
-          borderRadius: type === 'bar' ? 8 : 0,
-          borderWidth: type === 'pie' ? 2 : 0,
-          borderColor: '#ffffff'
-        }]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: { 
-            display: type === 'pie',
-            position: 'bottom',
-            labels: {
-              usePointStyle: true,
-              padding: 20,
-              font: { size: 12 }
-            }
-          },
-          tooltip: {
-            backgroundColor: '#ffffff',
-            titleColor: '#64748b',
-            bodyColor: '#1e293b',
-            borderColor: '#e2e8f0',
-            borderWidth: 1,
-            padding: 12,
-            cornerRadius: 12
-          }
-        },
-        scales: type === 'bar' ? {
-          x: {
-            grid: { display: false },
-            ticks: { font: { size: 12 } }
-          },
-          y: {
-            beginAtZero: true,
-            grid: { color: '#f1f5f9' },
-            ticks: {
-              display: true,
-              color: '#94a3b8',
-              font: { size: 12 },
-              precision: 0
-            }
-          }
-        } : {
-          x: { display: false },
-          y: { display: false }
-        }
-      }
-    });
   }
 
   firstName() {
@@ -297,6 +282,8 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
       case 'doc': return 'book-open';
       case 'profile': return 'user';
       case 'rdv': return 'calendar';
+      case 'info': return 'bell';
+      case 'orientation': return 'check-circle';
       default: return 'help-circle';
     }
   }
@@ -308,6 +295,8 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
       case 'doc': return 'text-emerald-500';
       case 'profile': return 'text-slate-400';
       case 'rdv': return 'text-purple-500';
+      case 'info': return 'text-sky-500';
+      case 'orientation': return 'text-emerald-500';
       default: return 'text-slate-400';
     }
   }

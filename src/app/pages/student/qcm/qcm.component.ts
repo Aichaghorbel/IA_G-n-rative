@@ -20,9 +20,11 @@ export class QcmComponent implements OnInit {
   backendQcmId = signal<number | null>(null);
   backendQuestions = signal<QuestionQCM[] | null>(null);
   isLoadingQcm = signal<boolean>(false);
+  isSubmitting = signal<boolean>(false);
+  qcmError = signal<string | null>(null);
 
   get questions(): QuestionQCM[] {
-    return this.backendQuestions() || this.orientationService.getQuestionsForUniversite(this.selectedUniversite());
+    return this.backendQuestions() || [];
   }
 
   ngOnInit(): void {
@@ -33,14 +35,14 @@ export class QcmComponent implements OnInit {
 
   loadBackendQcm(): void {
     this.isLoadingQcm.set(true);
+    this.qcmError.set(null);
     const cand = this.orientationService.candidats()[0];
-    this.orientationService.startOrLoadBackendQcm(this.selectedUniversite(), cand?.filiereSouhaitee).subscribe(res => {
-      this.isLoadingQcm.set(false);
-      if (res) {
+    this.orientationService.startOrLoadBackendQcm(this.selectedUniversite(), cand?.filiereSouhaitee).subscribe({
+      next: res => {
+        this.isLoadingQcm.set(false);
         this.backendQcmId.set(res.qcmId);
-        if (res.questions.length > 0) {
-          this.backendQuestions.set(res.questions);
-        }
+        this.backendQuestions.set(res.questions);
+
         if (res.score !== null && res.score !== undefined && res.datePassation) {
           const score = Math.round(res.score);
           const niveau = (res.niveau || (score >= 70 ? 'Avancé' : score >= 40 ? 'Intermédiaire' : 'Débutant')) as ResultatQCM['niveau'];
@@ -49,16 +51,21 @@ export class QcmComponent implements OnInit {
             candidatNom: this.user()?.name || 'Candidat',
             date: new Date(res.datePassation).toLocaleDateString('fr-FR'),
             scoreGlobal: score,
-            scoreParDomaine: {},
-            recommandationIA: cand?.recommandationIA || `Évaluation enregistrée sur SmartCampus (score ${score}%).`,
-            filiereSuggeree: cand?.recoFiliere || cand?.filiereSouhaitee || '',
-            universiteSuggeree: this.selectedUniversite(),
+            scoreParDomaine: res.scoreParDomaine || {},
+            recommandationIA: res.recommandationIA || cand?.recommandationIA || `Évaluation enregistrée sur SmartCampus (score ${score}%).`,
+            filiereSuggeree: res.filiereSuggeree || cand?.recoFiliere || cand?.filiereSouhaitee || '',
+            universiteSuggeree: res.universiteSuggeree || this.selectedUniversite(),
             niveau
           };
           this.orientationService.dernierResultatQCM.set(savedRes);
           this.resultat.set(savedRes);
           this.isCompleted.set(true);
         }
+      },
+      error: err => {
+        this.isLoadingQcm.set(false);
+        const detail = err?.error?.error?.message || err?.error?.detail || err?.message;
+        this.qcmError.set(detail || 'Impossible de charger votre QCM depuis le serveur.');
       }
     });
   }
@@ -91,6 +98,7 @@ export class QcmComponent implements OnInit {
 
   selectionnerReponse(optionIndex: number) {
     const qId = this.currentQuestion().id;
+    this.qcmError.set(null);
     this.reponses.update(prev => ({
       ...prev,
       [qId]: optionIndex
@@ -103,6 +111,12 @@ export class QcmComponent implements OnInit {
   }
 
   questionSuivante() {
+    const q = this.currentQuestion();
+    if (!q || this.reponses()[q.id] === undefined) {
+      this.qcmError.set('Veuillez sélectionner une réponse avant de continuer.');
+      return;
+    }
+    this.qcmError.set(null);
     if (this.currentIndex() < this.questions.length - 1) {
       this.currentIndex.update(i => i + 1);
     } else {
@@ -111,6 +125,7 @@ export class QcmComponent implements OnInit {
   }
 
   questionPrecedente() {
+    this.qcmError.set(null);
     if (this.currentIndex() > 0) {
       this.currentIndex.update(i => i - 1);
     }
@@ -119,20 +134,27 @@ export class QcmComponent implements OnInit {
   validerQCM() {
     const nom = this.user()?.name || 'Candidat';
     const qcmId = this.backendQcmId();
-    if (qcmId) {
-      this.orientationService
-        .submitBackendQcmAnswers(qcmId, this.reponses(), this.questions, nom, this.selectedUniversite())
-        .subscribe(backendRes => {
-          const finalRes = backendRes || this.orientationService.soumettreQCM(this.reponses(), nom, this.selectedUniversite());
-          this.resultat.set(finalRes);
-          this.isCompleted.set(true);
-          this.orientationService.loadStudentData();
-        });
+    if (!qcmId) {
+      this.qcmError.set('Session QCM introuvable côté serveur. Veuillez recharger le test.');
       return;
     }
-    const res = this.orientationService.soumettreQCM(this.reponses(), nom, this.selectedUniversite());
-    this.resultat.set(res);
-    this.isCompleted.set(true);
+    this.isSubmitting.set(true);
+    this.qcmError.set(null);
+    this.orientationService
+      .submitBackendQcmAnswers(qcmId, this.reponses(), this.questions, nom, this.selectedUniversite())
+      .subscribe({
+        next: backendRes => {
+          this.isSubmitting.set(false);
+          this.resultat.set(backendRes);
+          this.isCompleted.set(true);
+          this.orientationService.loadStudentData();
+        },
+        error: err => {
+          this.isSubmitting.set(false);
+          const detail = err?.error?.error?.message || err?.error?.detail || err?.message;
+          this.qcmError.set(detail || "Erreur lors de l'enregistrement du QCM sur le serveur. Veuillez réessayer.");
+        }
+      });
   }
 
   recommencer() {

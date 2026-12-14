@@ -187,7 +187,7 @@ export class PreinscriptionComponent implements OnInit {
 
   ngOnInit(): void {
     this.orientationService.loadFormations();
-    const u = this.authService.user();
+    const u = this.isLoggedIn() ? this.authService.user() : null;
     if (u) {
       const parts = (u.name || '').trim().split(/\s+/);
       this.formData.firstName = parts[0] || this.formData.firstName;
@@ -253,11 +253,15 @@ export class PreinscriptionComponent implements OnInit {
     this.formData.desiredDiploma = '';
   }
 
+  isLoggedIn(): boolean {
+    return this.router.url.startsWith('/student/') && Boolean(this.authService.user());
+  }
+
   validateStep(): boolean {
     const s = this.step();
-    const isLoggedIn = Boolean(this.authService.user());
+    const loggedIn = this.isLoggedIn();
     if (s === 1) {
-      if (!this.formData.firstName || !this.formData.lastName || !this.formData.email || (!isLoggedIn && !this.formData.password)) {
+      if (!this.formData.firstName || !this.formData.lastName || !this.formData.email || (!loggedIn && !this.formData.password)) {
         this.error.set('Veuillez remplir tous les champs personnels.');
         return false;
       }
@@ -390,7 +394,7 @@ export class PreinscriptionComponent implements OnInit {
 
   async handleSubmit(e?: Event) {
     if (e) e.preventDefault();
-    const isLoggedIn = Boolean(this.authService.user());
+    const isLoggedIn = this.isLoggedIn();
     if (!this.formData.firstName || !this.formData.lastName || !this.formData.email || (!isLoggedIn && !this.formData.password)) {
       this.error.set('Veuillez renseigner votre Nom, Prénom, Email et Mot de passe.');
       return;
@@ -401,32 +405,32 @@ export class PreinscriptionComponent implements OnInit {
       const uni: 'IIT' | 'ISB' = this.formData.university === 'ISB' ? 'ISB' : 'IIT';
       const formationId = this.routeFormationId || this.orientationService.resolveFormationId(uni, this.formData.desiredDiploma);
 
-      if (isLoggedIn) {
-        await firstValueFrom(
-          this.orientationService.updateMyCandidateProfile({
-            nom: this.formData.lastName,
-            prenom: this.formData.firstName,
-            telephone: this.formData.phone || null,
-            CIN: this.formData.cinPassport || null,
-            pays: this.formData.country || null,
-            dateNaissance: this.formData.birthDate || null,
-            sexe: this.formData.sex || null,
-            adresse: this.formData.address || null,
-            universite: uni,
-            dernierDiplomeObtenu: this.formData.lastDiploma || null,
-            anneeObtention: this.formData.diplomaYear || null,
-            diplomeSouhaite: this.formData.desiredDiploma || null,
-            niveau: this.formData.level ? Number(this.formData.level) : null,
-            cours: this.formData.courseTime || null,
-            sourceConnaissanceUniversite: this.formData.knownBy || null
-          })
-        );
-      } else {
+      if (!isLoggedIn) {
         await this.authService.register({
           ...this.formData,
           role: 'student'
         });
       }
+
+      await firstValueFrom(
+        this.orientationService.updateMyCandidateProfile({
+          nom: this.formData.lastName,
+          prenom: this.formData.firstName,
+          telephone: this.formData.phone || null,
+          CIN: this.formData.cinPassport || null,
+          pays: this.formData.country || null,
+          dateNaissance: this.formData.birthDate || null,
+          sexe: this.formData.sex || null,
+          adresse: this.formData.address || null,
+          universite: uni,
+          dernierDiplomeObtenu: this.formData.lastDiploma || null,
+          anneeObtention: this.formData.diplomaYear || null,
+          diplomeSouhaite: this.formData.desiredDiploma || null,
+          niveau: this.formData.level ? Number(this.formData.level) : null,
+          cours: this.formData.courseTime || null,
+          sourceConnaissanceUniversite: this.formData.knownBy || null
+        })
+      );
 
       await firstValueFrom(this.orientationService.createPreregistrationBackend(formationId, true));
       this.orientationService.loadStudentData();

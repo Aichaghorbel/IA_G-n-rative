@@ -2,13 +2,12 @@ import { inject } from '@angular/core';
 import { Router, CanActivateFn, ActivatedRouteSnapshot } from '@angular/router';
 import { AuthService, Role } from '../services/auth.service';
 
-export const authGuard: CanActivateFn = (route: ActivatedRouteSnapshot) => {
+export const authGuard: CanActivateFn = async (route: ActivatedRouteSnapshot) => {
   const authService = inject(AuthService);
   const router = inject(Router);
 
-  const user = authService.user();
-  
-  // Wait for loading to finish if necessary (though in this simple mock it's sync on init)
+  const user = await authService.ensureAuthenticated();
+
   if (!user) {
     return router.parseUrl('/login');
   }

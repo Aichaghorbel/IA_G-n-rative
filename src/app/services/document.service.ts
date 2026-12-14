@@ -63,7 +63,7 @@ export class DocumentService {
   formations = signal<FormationOption[]>([]);
 
   private getAuthHeaders(): HttpHeaders {
-    const token = localStorage.getItem('unihelp_token');
+    const token = sessionStorage.getItem('unihelp_token');
     return token ? new HttpHeaders({ Authorization: `Bearer ${token}` }) : new HttpHeaders();
   }
 
