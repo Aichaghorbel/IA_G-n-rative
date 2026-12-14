@@ -143,6 +143,7 @@ class ReponseQuestion(Base):
     __tablename__ = "reponses_question"
 
     id = Column(Integer, primary_key=True, index=True)
+    contenu = Column(String(500), nullable=True)
     estSelectionne = Column("estSélectionné", Boolean, nullable=False, default=False)
 
     # Clé étrangère exclusive vers Question

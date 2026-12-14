@@ -636,6 +636,7 @@ ALTER SEQUENCE public.reponses_id_seq OWNED BY public.reponses.id;
 
 CREATE TABLE public.reponses_question (
     id integer NOT NULL,
+    contenu character varying(500),
     "estSélectionné" boolean NOT NULL,
     question_id integer NOT NULL
 );

@@ -51,3 +51,30 @@ class TeacherStatsResponse(BaseModel):
     entretiens_termines: int
     orientations_finales_count: int
     orientations_validees: int
+
+
+class PublicCampusContact(BaseModel):
+    campus_label: str
+    adresse: str
+    telephone: str
+    email: str
+
+
+class PublicCampusHighlight(BaseModel):
+    id: str
+    icon: str
+    title: str
+    summary: str
+    image: str
+    image_alt: str
+
+
+class PublicCampusStatsResponse(BaseModel):
+    schools_count: int
+    total_formations: int
+    iit_count: int
+    isb_count: int
+    rag_documents_count: int
+    rag_chunks_count: int
+    highlights: List[PublicCampusHighlight]
+    contact: PublicCampusContact

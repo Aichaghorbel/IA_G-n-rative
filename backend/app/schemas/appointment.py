@@ -60,6 +60,7 @@ class AppointmentResponse(BaseModel):
     id: int
     candidat_id: int
     enseignant_id: Optional[int] = None
+    enseignant_nom: Optional[str] = None
     dateHeure: Optional[datetime] = None
     statut: str
     salleOuLien: Optional[str] = None

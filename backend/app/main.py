@@ -14,6 +14,7 @@ from app.api.v1.api_router import api_router
 from app.core.config import settings
 from app.core.database import Base, SessionLocal, engine
 from app.core.exceptions import AppException
+from app.core.observability import record_request
 from app.core.security import get_password_hash
 from app.models.user import User
 
@@ -41,6 +42,7 @@ def _sync_postgres_schema() -> None:
         "ALTER TABLE public.version_documents ADD COLUMN IF NOT EXISTS version character varying(50) NOT NULL DEFAULT '1.0'",
         "ALTER TABLE public.version_documents ADD COLUMN IF NOT EXISTS hash_sha256 character varying(64)",
         "ALTER TABLE public.version_documents ADD COLUMN IF NOT EXISTS mime_type character varying(150) DEFAULT 'application/octet-stream'",
+        "ALTER TABLE public.reponses_question ADD COLUMN IF NOT EXISTS contenu character varying(500)",
         """DO $$ BEGIN
             IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='candidats' AND column_name='statut_dossier') THEN
                 ALTER TABLE public.candidats ALTER COLUMN statut_dossier SET DEFAULT 'EXPLORATION';
@@ -163,6 +165,16 @@ async def request_timing_and_id_middleware(request: Request, call_next):
 
     response.headers["X-Request-Id"] = request_id
     response.headers["X-Response-Time"] = f"{duration_ms}ms"
+
+    record_request(
+        path=request.url.path,
+        method=request.method,
+        status_code=response.status_code,
+        duration_ms=duration_ms,
+        request_id=request_id,
+        authorization=request.headers.get("Authorization"),
+        session_token=request.headers.get("X-Session-Token"),
+    )
 
     # En-têtes de sécurité
     response.headers.setdefault("X-Content-Type-Options", "nosniff")

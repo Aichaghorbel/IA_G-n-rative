@@ -8,7 +8,7 @@ Administrateur        : /users (création, liste, modification)
 """
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, Header, Request, Response, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import (
@@ -144,9 +144,19 @@ def register(
     x_session_token: Optional[str] = Header(None, alias="X-Session-Token"),
     db: Session = Depends(get_db),
 ):
-    payload = decode_token(data.verification_token, expected_type=TOKEN_EMAIL_VERIFIED)
+    if data.verification_token:
+        payload = decode_token(data.verification_token, expected_type=TOKEN_EMAIL_VERIFIED)
+        email = payload["email"]
+    elif data.email:
+        email = str(data.email).strip().lower()
+    else:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Veuillez fournir une adresse email ou un verification_token.",
+        )
+
     user = auth_service.register_candidate(
-        db, email=payload["email"], password=data.password,
+        db, email=email, password=data.password,
         nom=data.nom, prenom=data.prenom, telephone=data.telephone,
     )
     access, refresh = auth_service.issue_tokens(user)

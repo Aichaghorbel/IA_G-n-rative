@@ -405,3 +405,42 @@ def test_specialite_tarif_contact_and_matiere_description(client):
         assert specs[0]["tarifs"][0]["montant_9mois"] == 6800.0
     finally:
         client.delete(f"/api/v1/formations/{fid}", headers=admin_headers)
+
+
+def test_public_formations_with_expired_or_invalid_token(client):
+    """Un jeton expiré ou invalide sur le catalogue public retombe en visiteur (200, sans brouillons)."""
+    admin_headers = get_auth_headers(role="Administrateur")
+    draft_res = client.post(
+        "/api/v1/formations/",
+        json={
+            "nom": "Formation Brouillon Public Fallback",
+            "universite": "IIT",
+            "description": "Ne doit pas apparaître avec un jeton invalide ou expiré.",
+            "duree": 3,
+            "statut_publication": "brouillon",
+        },
+        headers=admin_headers,
+    )
+    assert draft_res.status_code == 201, draft_res.text
+    draft_id = draft_res.json()["id"]
+
+    try:
+        expired_token = create_access_token(
+            subject="1",
+            role="Administrateur",
+            email="admin@smartcampus.tn",
+            expires_delta=timedelta(minutes=-5),
+        )
+        for bad_headers in [
+            {"Authorization": "Bearer invalid-expired-token"},
+            {"Authorization": f"Bearer {expired_token}"},
+        ]:
+            res = client.get("/api/v1/formations/", headers=bad_headers)
+            assert res.status_code == 200, res.text
+            items = res.json()
+            assert isinstance(items, list)
+            assert len(items) > 0
+            assert not any(f["id"] == draft_id for f in items)
+            assert all(f["statut_publication"] == "publie" for f in items)
+    finally:
+        client.delete(f"/api/v1/formations/{draft_id}", headers=admin_headers)

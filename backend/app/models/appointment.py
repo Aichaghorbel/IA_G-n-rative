@@ -12,6 +12,7 @@ Principes appliqués :
 """
 
 from datetime import datetime, timezone
+from typing import Optional
 
 from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, Boolean
 from sqlalchemy.orm import relationship
@@ -63,6 +64,13 @@ class RendezVous(Base):
     @property
     def candidate(self):
         return self.candidat
+
+    @property
+    def enseignant_nom(self) -> Optional[str]:
+        if not self.enseignant:
+            return None
+        full = f"{self.enseignant.prenom or ''} {self.enseignant.nom or ''}".strip()
+        return full or self.enseignant.email
 
 
 # Alias de compatibilité

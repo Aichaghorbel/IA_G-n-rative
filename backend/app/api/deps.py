@@ -140,6 +140,24 @@ def get_current_principal(
     return user
 
 
+def get_optional_principal(
+    request: Request,
+    db: Session = Depends(get_db),
+    authorization: Optional[str] = Header(None, alias="Authorization"),
+    x_session_token: Optional[str] = Header(None, alias="X-Session-Token"),
+) -> Principal:
+    """Identifie l'appelant pour les routes publiques : retombe en visiteur éphémère si le jeton est expiré ou invalide."""
+    try:
+        return get_current_principal(
+            request=request,
+            db=db,
+            authorization=authorization,
+            x_session_token=x_session_token,
+        )
+    except AppException:
+        return VisitorSession(session_id=None, is_ephemeral=True)
+
+
 def get_authenticated_user(principal: Principal = Depends(get_current_principal)) -> User:
     """Exige un utilisateur connecté (pas un visiteur). N'applique pas le changement de mot de passe forcé."""
     if isinstance(principal, VisitorSession):

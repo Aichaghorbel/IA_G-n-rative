@@ -5,7 +5,7 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.api.deps import get_db, require_roles, get_current_principal, VisitorSession
+from app.api.deps import get_db, require_roles, get_current_principal, get_optional_principal, VisitorSession
 from app.core.rbac import Role
 from app.core.exceptions import ResourceNotFoundException
 from app.models.user import User
@@ -192,7 +192,7 @@ def list_formations(
     duree: Optional[int] = Query(None, description="Filtre par durée d'études en années (ex: 3, 5)"),
     statut: Optional[str] = Query(None, description="Filtre par statut (publie, brouillon, archive)"),
     db: Session = Depends(get_db),
-    principal: Union[User, VisitorSession] = Depends(get_current_principal)
+    principal: Union[User, VisitorSession] = Depends(get_optional_principal)
 ):
     query = db.query(Formation)
     is_admin = Role.normalize(principal.role) == Role.ADMINISTRATEUR
@@ -238,7 +238,7 @@ def list_formations(
 def get_formation_detail(
     formation_id: int,
     db: Session = Depends(get_db),
-    principal: Union[User, VisitorSession] = Depends(get_current_principal)
+    principal: Union[User, VisitorSession] = Depends(get_optional_principal)
 ):
     formation = db.query(Formation).filter(Formation.id == formation_id).first()
     if not formation:

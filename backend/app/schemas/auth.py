@@ -26,8 +26,9 @@ class Token(BaseModel):
 
 
 class RegisterRequest(BaseModel):
-    verification_token: str = Field(..., description="Jeton obtenu via /auth/otp/verify (preuve de possession de l'e-mail)")
-    password: str = Field(..., min_length=8, max_length=72)
+    verification_token: Optional[str] = Field(None, description="Jeton optionnel obtenu via /auth/otp/verify")
+    email: Optional[EmailStr] = Field(None, description="Adresse e-mail du candidat (requis si verification_token absent)")
+    password: str = Field(..., min_length=6, max_length=72)
     nom: str = Field(..., min_length=1, max_length=100)
     prenom: str = Field(..., min_length=1, max_length=100)
     telephone: Optional[str] = Field(None, max_length=30)

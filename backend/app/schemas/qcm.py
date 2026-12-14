@@ -11,8 +11,9 @@ from pydantic import BaseModel, Field
 
 
 class ReponseQuestionDTO(BaseModel):
-    """Schéma d'une réponse soumise pour une question."""
+    """Schéma d'une option de réponse pour une question."""
     id: Optional[int] = None
+    contenu: Optional[str] = None
     estSelectionne: bool = False
 
     class Config:
@@ -25,6 +26,7 @@ class QuestionDTO(BaseModel):
     contenu: str
     niveau: str
     categorie: str
+    reponses: List[ReponseQuestionDTO] = []
 
     class Config:
         from_attributes = True
@@ -45,8 +47,10 @@ class QCMResponse(BaseModel):
 
 
 class ReponseSubmission(BaseModel):
-    """Soumission d'une réponse à une question (par question_id)."""
+    """Soumission d'une réponse à une question (par question_id et reponse_id / index)."""
     question_id: int
+    reponse_id: Optional[int] = None
+    selected_index: Optional[int] = None
     estSelectionne: bool = True
 
 

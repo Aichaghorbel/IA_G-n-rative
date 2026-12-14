@@ -17,11 +17,37 @@ from app.schemas.qcm import (
     QuestionDTO,
     QCMResponse,
     QCMResultResponse,
-    QCMSubmissionRequest
+    QCMSubmissionRequest,
+    ReponseQuestionDTO,
 )
 from app.services.qcm_service import qcm_service
 
 router = APIRouter()
+
+
+def _to_question_dtos(qcm: QCM) -> list[QuestionDTO]:
+    dtos: list[QuestionDTO] = []
+    for q in sorted(qcm.questions, key=lambda item: item.id):
+        sorted_reps = sorted(q.reponses, key=lambda item: item.id)
+        resolved_texts = qcm_service.resolve_option_texts(q)
+        rep_dtos = [
+            ReponseQuestionDTO(
+                id=r.id,
+                contenu=r.contenu or (resolved_texts[idx] if idx < len(resolved_texts) else f"Option {idx + 1}"),
+                estSelectionne=bool(r.estSelectionne),
+            )
+            for idx, r in enumerate(sorted_reps)
+        ]
+        dtos.append(
+            QuestionDTO(
+                id=q.id,
+                contenu=q.contenu,
+                niveau=q.niveau,
+                categorie=q.categorie,
+                reponses=rep_dtos,
+            )
+        )
+    return dtos
 
 
 @router.post(
@@ -54,10 +80,7 @@ def generate_qcm(
 
     qcm = qcm_service.generate_qcm(db, preinscription_id=preinscription_id)
 
-    questions_dto = [
-        QuestionDTO(id=q.id, contenu=q.contenu, niveau=q.niveau, categorie=q.categorie)
-        for q in qcm.questions
-    ]
+    questions_dto = _to_question_dtos(qcm)
     return QCMResponse(
         id=qcm.id,
         preinscription_id=qcm.preinscription_id,
@@ -146,10 +169,7 @@ def get_qcm(
         raise ResourceNotFoundException("QCM", qcm_id)
     assert_can_access_candidat(db, principal, prereg.candidat_id, resource="QCM", resource_id=qcm_id)
 
-    questions_dto = [
-        QuestionDTO(id=q.id, contenu=q.contenu, niveau=q.niveau, categorie=q.categorie)
-        for q in qcm.questions
-    ]
+    questions_dto = _to_question_dtos(qcm)
     return QCMResponse(
         id=qcm.id,
         preinscription_id=qcm.preinscription_id,
@@ -202,10 +222,7 @@ def get_qcm_result(
         raise ResourceNotFoundException("QCM", qcm_id)
     assert_can_access_candidat(db, principal, prereg.candidat_id, resource="QCM", resource_id=qcm_id)
 
-    # Les détails ne sont visibles que par l'enseignant et l'admin
-    details = None
-    if Role.normalize(principal.role) in (Role.ENSEIGNANT, Role.ADMINISTRATEUR):
-        details = {"questions_total": len(qcm.questions), "score": qcm.score}
+    details = qcm_service.build_qcm_details(db, qcm)
 
     return QCMResultResponse(
         qcm_id=qcm.id,
@@ -243,12 +260,14 @@ def get_candidate_qcm_detail(
 
     questions = []
     for q in sorted(qcm.questions, key=lambda item: item.id):
+        resolved_texts = qcm_service.resolve_option_texts(q)
         reponses = [
             {
                 "id": r.id,
+                "contenu": r.contenu or (resolved_texts[idx] if idx < len(resolved_texts) else f"Option {idx + 1}"),
                 "estSelectionne": bool(r.estSelectionne)
             }
-            for r in sorted(q.reponses, key=lambda item: item.id)
+            for idx, r in enumerate(sorted(q.reponses, key=lambda item: item.id))
         ]
         questions.append({
             "id": q.id,
