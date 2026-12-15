@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SmartCampus AI — Rapport d'Évaluation RAG &amp; RAGAS</title>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --card: #ffffff;
+      --ink: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #1d4b99;
+      --good: #16a34a;
+      --warn: #d97706;
+      --bad: #dc2626;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Inter, system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+    }
+
+    .wrap {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 28px 20px 56px;
+    }
+
+    header {
+      background: linear-gradient(135deg, #0f2d66, #1d4b99);
+      color: #fff;
+      padding: 24px 28px;
+      border-radius: 16px;
+      margin-bottom: 24px;
+    }
+
+    header h1 {
+      margin: 0 0 6px;
+      font-size: 24px;
+    }
+
+    header p {
+      margin: 0;
+      opacity: .9;
+      font-size: 14px;
+    }
+
+    h2 {
+      font-size: 17px;
+      margin: 26px 0 12px;
+      color: #1e293b;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 14px;
+    }
+
+    .kpi-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, .04);
+    }
+
+    .kpi-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .04em;
+    }
+
+    .kpi-value {
+      font-size: 26px;
+      font-weight: 700;
+      margin: 6px 0 8px;
+    }
+
+    .kpi-bar {
+      height: 6px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .kpi-bar span {
+      display: block;
+      height: 100%;
+      background: var(--primary);
+    }
+
+    .kpi-card.good .kpi-value {
+      color: var(--good);
+    }
+
+    .kpi-card.good .kpi-bar span {
+      background: var(--good);
+    }
+
+    .kpi-card.warn .kpi-value {
+      color: var(--warn);
+    }
+
+    .kpi-card.warn .kpi-bar span {
+      background: var(--warn);
+    }
+
+    .kpi-card.bad .kpi-value {
+      color: var(--bad);
+    }
+
+    .kpi-card.bad .kpi-bar span {
+      background: var(--bad);
+    }
+
+    .kpi-card.muted .kpi-value {
+      color: var(--muted);
+    }
+
+    .kpi-sub {
+      margin-top: 6px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px 20px;
+    }
+
+    .recs {
+      margin: 0;
+      padding-left: 18px;
+      line-height: 1.6;
+      font-size: 14px;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: #fff;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      cursor: pointer;
+      font-weight: 600;
+      color: #334155;
+    }
+
+    .btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    input[type="search"] {
+      padding: 7px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      min-width: 240px;
+      font-size: 13px;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    th,
+    td {
+      padding: 10px 8px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      background: #f8fafc;
+      font-weight: 600;
+      color: #475569;
+      position: sticky;
+      top: 0;
+    }
+
+    .q-cell {
+      max-width: 300px;
+    }
+
+    .src-cell {
+      max-width: 320px;
+      color: #475569;
+      font-size: 12px;
+    }
+
+    .cat-pill {
+      background: #e0e7ff;
+      color: #1e40af;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .badge {
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+      font-size: 12px;
+    }
+
+    .badge-ok {
+      background: #dcfce7;
+      color: #166534;
+    }
+
+    .badge-ko {
+      background: #fee2e2;
+      color: #991b1b;
+    }
+
+    .badge-na {
+      background: #f1f5f9;
+      color: #64748b;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <header>
+      <h1>SmartCampus AI — Rapport d'Évaluation RAG &amp; RAGAS</h1>
+      <p>Généré le 2026-12-15T18:47:40.243647+00:00 · 3 questions (2 corpus, 1 hors-corpus UNK) · top_k = 3</p>
+    </header>
+
+    <h2>1. Métriques Retrieval IR (pgvector + embeddings)</h2>
+    <div class="grid">
+      <div class="kpi-card warn">
+        <div class="kpi-label">Hit@3</div>
+        <div class="kpi-value">50.0%</div>
+        <div class="kpi-bar"><span style="width:50%"></span></div>
+        <div class="kpi-sub">Au moins 1 bon doc</div>
+      </div>
+      <div class="kpi-card warn">
+        <div class="kpi-label">MRR@3</div>
+        <div class="kpi-value">50.0%</div>
+        <div class="kpi-bar"><span style="width:50%"></span></div>
+        <div class="kpi-sub">Rang du 1er doc pertinent</div>
+      </div>
+      <div class="kpi-card warn">
+        <div class="kpi-label">Precision@3</div>
+        <div class="kpi-value">50.0%</div>
+        <div class="kpi-bar"><span style="width:50%"></span></div>
+        <div class="kpi-sub">Passages pertinents / K</div>
+      </div>
+      <div class="kpi-card warn">
+        <div class="kpi-label">Recall@3</div>
+        <div class="kpi-value">50.0%</div>
+        <div class="kpi-bar"><span style="width:50%"></span></div>
+        <div class="kpi-sub">Sources attendues couvertes</div>
+      </div>
+      <div class="kpi-card warn">
+        <div class="kpi-label">MAP@3</div>
+        <div class="kpi-value">50.0%</div>
+        <div class="kpi-bar"><span style="width:50%"></span></div>
+        <div class="kpi-sub">Précision moyenne classée</div>
+      </div>
+      <div class="kpi-card info">
+        <div class="kpi-label">Latence recherche</div>
+        <div class="kpi-value">3062.3 ms</div>
+        <div class="kpi-bar"><span style="width:10%"></span></div>
+        <div class="kpi-sub">Temps pgvector moyen</div>
+      </div>
+    </div>
+
+    <h2>2. Métriques Qualité LLM (RAGAS &amp; Anti-Hallucination)</h2>
+    <div class="grid">
+      <div class="kpi-card bad">
+        <div class="kpi-label">Faithfulness</div>
+        <div class="kpi-value">25.0%</div>
+        <div class="kpi-bar"><span style="width:25%"></span></div>
+        <div class="kpi-sub">Fidélité aux sources</div>
+      </div>
+      <div class="kpi-card warn">
+        <div class="kpi-label">Answer Relevancy</div>
+        <div class="kpi-value">73.2%</div>
+        <div class="kpi-bar"><span style="width:73%"></span></div>
+        <div class="kpi-sub">Pertinence réponse</div>
+      </div>
+      <div class="kpi-card good">
+        <div class="kpi-label">Context Precision</div>
+        <div class="kpi-value">100.0%</div>
+        <div class="kpi-bar"><span style="width:100%"></span></div>
+        <div class="kpi-sub">Classement sémantique</div>
+      </div>
+      <div class="kpi-card good">
+        <div class="kpi-label">Context Recall</div>
+        <div class="kpi-value">100.0%</div>
+        <div class="kpi-bar"><span style="width:100%"></span></div>
+        <div class="kpi-sub">Couverture des faits</div>
+      </div>
+      <div class="kpi-card bad">
+        <div class="kpi-label">Refus UNK-*</div>
+        <div class="kpi-value">0.0%</div>
+        <div class="kpi-bar"><span style="width:0%"></span></div>
+        <div class="kpi-sub">Anti-hallucination</div>
+      </div>
+    </div>
+
+    <!-- <h2>3. Recommandations d'Ajustement</h2>
+    <div class="panel"><ul class="recs"><li>Hit@K &lt; 80% : augmenter `top_k` (ex. de 3 à 5 dans `ConversationService.compute_rag_top_k()` de `backend/app/services/conversation_service.py`) ou élargir les synonymes dans `DocumentService._expand_query_tokens()` (`backend/app/services/document_service.py`).</li><li>MRR &lt; 0.60 : les bons passages remontent mais pas assez haut ; réduire `chunk_size` (ex. 1000 -&gt; 750) et ajuster `overlap` (180 -&gt; 150) dans `DocumentService._chunk_text()` pour des embeddings plus ciblés.</li><li>RAGAS `faithfulness` &lt; 0.85 : baisser `LLM_TEMPERATURE` (ex. 0.3 -&gt; 0.1 dans `backend/.env` / `app/core/config.py`) pour réduire les extrapolations.</li><li>Taux de refus UNK-* &lt; 100% : renforcer `OFFICIAL_GUARDRAIL_PROMPT` dans `backend/app/services/llm_service.py` et vérifier qu&#x27;aucun document de test polluant n&#x27;est publié.</li></ul></div>
+
+    <h2>4. Détail par Question</h2>
+    <div class="panel"> -->
+    <!-- <div class="controls">
+        <div class="filters" id="catFilters">
+          <button class="btn active" data-cat="ALL">Toutes</button>
+          <button class="btn" data-cat="FORM">FORM</button>
+          <button class="btn" data-cat="PRER">PRER</button>
+          <button class="btn" data-cat="ADM">ADM</button>
+          <button class="btn" data-cat="TAR">TAR</button>
+          <button class="btn" data-cat="UNK">UNK</button>
+        </div>
+        <input id="searchBox" type="search" placeholder="Filtrer par question ou source..." />
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>ID</th><th>Cat.</th><th>Question</th><th>Hit</th><th>MRR</th><th>Prec</th><th>Rec</th><th>AP</th><th>UNK</th><th>Sources retrouvées</th></tr>
+          </thead>
+          <tbody id="evalRows"><tr data-cat="FORM"><td><strong>FORM-01</strong></td><td><span class="cat-pill">FORM</span></td><td class="q-cell" title="Quelles sont les trois spécialités proposées dans le Cycle Ingénieur Génie Informatique de l&#x27;IIT et quelle accréditation possède ce diplôme ?">Quelles sont les trois spécialités proposées dans le Cycle Ingénieur Génie Informatique de l&#x27;IIT et quelle accréditation possède ce diplôme ?</td><td><span class="badge badge-ok">1</span></td><td>1</td><td>1</td><td>1</td><td>1</td><td>—</td><td class="src-cell">filieres ingenieur genie informatique 2 f26d6e — Cycle Ingénieur Génie Informatique à Sfax | IIT (IIT), filieres ingenieur genie informatique 2 f26d6e — GLID – Génie Logiciel et Informatique Décisionnelle (IIT)</td></tr>
+<tr data-cat="TAR"><td><strong>TAR-01</strong></td><td><span class="cat-pill">TAR</span></td><td class="q-cell" title="Quels sont les frais d&#x27;inscription nationaux et internationaux pour le Cycle Ingénieur Génie Informatique à l&#x27;IIT (corpus web vs catalogue PostgreSQL) ?">Quels sont les frais d&#x27;inscription nationaux et internationaux pour le Cycle Ingénieur Génie Informatique à l&#x27;IIT (corpus web vs catalogue PostgreSQL) ?</td><td><span class="badge badge-ko">0</span></td><td>0</td><td>0</td><td>0</td><td>0</td><td>—</td><td class="src-cell">test procedure et frais dinscription fe5a38 — Frais d&#x27;Inscription IIT Sfax | Procédure d&#x27;Admission (IIT), prepa 749668 — Cycle Préparatoire Ingénieur à Sfax | IIT (IIT), Presentation Passeport des Etudes — Frais de scolarité : (IIT)</td></tr>
+<tr data-cat="UNK"><td><strong>UNK-01</strong></td><td><span class="cat-pill">UNK</span></td><td class="q-cell" title="Quels sont les frais de scolarité exacts (en DT et en euros) du MBA, du MSc in Finance et de la Licence in Business Administration à l&#x27;ISB ?">Quels sont les frais de scolarité exacts (en DT et en euros) du MBA, du MSc in Finance et de la Licence in Business Administration à l&#x27;ISB ?</td><td><span class="badge badge-na">—</span></td><td>—</td><td>—</td><td>—</td><td>—</td><td>Non</td><td class="src-cell">index cb2a85 — Qu&#x27;est-ce qu&#x27;un Master of Science (MSc) in Finance ? (ISB), index b6dade — Qu&#x27;est-ce qu&#x27;un Master of Business Administration (MBA) ? (ISB), index 629753 — Quels débouchés après une Licence en Business Administration ? (ISB)</td></tr></tbody>
+        </table>
+      </div>
+    </div> -->
+  </div>
+  <script>
+    (function () {
+      let activeCat = "ALL";
+      const rows = Array.from(document.querySelectorAll("#evalRows tr"));
+      const searchBox = document.getElementById("searchBox");
+      function applyFilters() {
+        const q = (searchBox.value || "").toLowerCase().trim();
+        rows.forEach(tr => {
+          const catOk = activeCat === "ALL" || tr.dataset.cat === activeCat;
+          const textOk = !q || tr.textContent.toLowerCase().includes(q);
+          tr.style.display = (catOk && textOk) ? "" : "none";
+        });
+      }
+      document.querySelectorAll("#catFilters .btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("#catFilters .btn").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          activeCat = btn.dataset.cat;
+          applyFilters();
+        });
+      });
+      searchBox.addEventListener("input", applyFilters);
+    })();
+  </script>
+</body>
+
+</html>

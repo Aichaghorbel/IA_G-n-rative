@@ -25,6 +25,7 @@ from app.core.exceptions import (
 from app.core.observability import log_event
 from app.models.formation import Formation
 
+#Prompt de garde-fou :
 OFFICIAL_GUARDRAIL_PROMPT = """Tu es SmartCampus AI, l'assistant officiel d'orientation universitaire pour l'IIT (Institut International de Technologie) et l'ISB (International School of Business) de l'UNA Sfax (Tunisie).
 
 RÈGLES IMPÉRATIVES DE FIABILITÉ ET DE SÉCURITÉ :
@@ -114,6 +115,7 @@ class LLMService:
             lines.append("\n".join(parts))
         return "\n".join(lines), titles
 
+#2. Associer question du candidat + contexte de conversation + passages retrouvés
     @staticmethod
     def build_messages(
         user_message: str,
@@ -133,20 +135,20 @@ class LLMService:
         }
         if language and language in lang_map:
             system_parts.append(lang_map[language])
-
+   # 1) Profil mémorisé du candidat 
         profile = (session_context or {}).get("profile") or {}
         if profile:
             profile_lines = [f"- {k}: {v}" for k, v in profile.items() if v]
             if profile_lines:
                 system_parts.append("PROFIL MÉMORISÉ DE L'UTILISATEUR (session) :\n" + "\n".join(profile_lines))
-
+# 2) Catalogue officiel des formations vérifiées
         has_verified_data = False
         if official_context and official_context.strip():
             has_verified_data = True
             system_parts.append(
                 "DONNÉES OFFICIELLES VÉRIFIÉES (CATALOGUE IIT / ISB) :\n" + official_context.strip()
             )
-
+    # 3) Passages documentaires retrouvés par la recherche sémantique (RAG)
         if retrieved_passages:
             passage_lines: List[str] = []
             for idx, item in enumerate(retrieved_passages, start=1):
@@ -180,7 +182,7 @@ class LLMService:
                 "AUCUNE DONNÉE ADMINISTRATIVE DÉTAILLÉE N'EST FOURNIE EN CONTEXTE : "
                 "ne donne ni tarif chiffré ni date limite précise comme officielle."
             )
-
+# Nettoyage et ajout de l'historique de conversation
         messages: List[Dict[str, str]] = [{"role": "system", "content": "\n\n".join(system_parts)}]
 
         history = list((session_context or {}).get("messages") or [])
@@ -210,10 +212,13 @@ class LLMService:
             if role in ("user", "assistant") and content:
                 messages.append({"role": role, "content": content[: settings.SESSION_MAX_MESSAGE_CHARS]})
                 valid_history += 1
+    # 4) Historique récent utile de la conversation (fenêtre glissante LLM_CONTEXT_WINDOW_MESSAGES)
+    #    en filtrant les doublons et anciens messages de fallback
 
+    # 5) Question actuelle du candidat
         messages.append({"role": "user", "content": user_message.strip()[: settings.SESSION_MAX_MESSAGE_CHARS]})
         return messages, valid_history
-
+# 4. Transmission réseau au LLM
     @staticmethod
     def generate_reply(
         user_message: str,

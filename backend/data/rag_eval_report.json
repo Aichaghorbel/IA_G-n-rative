@@ -1,0 +1,129 @@
+{
+  "summary": {
+    "generated_at": "2026-12-15T18:47:40.243647+00:00",
+    "total_questions": 3,
+    "in_corpus_questions": 2,
+    "unknown_questions": 1,
+    "top_k": 3,
+    "hit_rate": 0.5,
+    "mrr": 0.5,
+    "precision_at_k": 0.5,
+    "recall_at_k": 0.5,
+    "map_at_k": 0.5,
+    "avg_search_latency_ms": 3062.3333,
+    "avg_chat_latency_ms": 12240.0,
+    "unk_refusal_rate": 0.0,
+    "ragas_scores": {
+      "faithfulness": 0.25,
+      "answer_relevancy": 0.7318,
+      "context_precision": 1.0,
+      "context_recall": 1.0
+    },
+    "recommendations": [
+      "Hit@K < 80% : augmenter `top_k` (ex. de 3 à 5 dans `ConversationService.compute_rag_top_k()` de `backend/app/services/conversation_service.py`) ou élargir les synonymes dans `DocumentService._expand_query_tokens()` (`backend/app/services/document_service.py`).",
+      "MRR < 0.60 : les bons passages remontent mais pas assez haut ; réduire `chunk_size` (ex. 1000 -> 750) et ajuster `overlap` (180 -> 150) dans `DocumentService._chunk_text()` pour des embeddings plus ciblés.",
+      "RAGAS `faithfulness` < 0.85 : baisser `LLM_TEMPERATURE` (ex. 0.3 -> 0.1 dans `backend/.env` / `app/core/config.py`) pour réduire les extrapolations.",
+      "Taux de refus UNK-* < 100% : renforcer `OFFICIAL_GUARDRAIL_PROMPT` dans `backend/app/services/llm_service.py` et vérifier qu'aucun document de test polluant n'est publié."
+    ]
+  },
+  "results": [
+    {
+      "id": "FORM-01",
+      "category": "FORM",
+      "question": "Quelles sont les trois spécialités proposées dans le Cycle Ingénieur Génie Informatique de l'IIT et quelle accréditation possède ce diplôme ?",
+      "etablissement": "IIT",
+      "expected_sources": [
+        "iit_filieres-ingenieur_genie-informatique-2_f26d6e"
+      ],
+      "ground_truth": "3 parcours : GLID (Génie Logiciel et Informatique Décisionnelle), ARSI (Administration Réseau et Sécurité Informatique), SDIA (Science des Données et Intelligence Artificielle). Diplôme habilité depuis 2012 et accrédité depuis 2020 par ASIIN sous le label Euro-Inf – niveau Master.",
+      "is_unknown": false,
+      "retrieved_titles": [
+        "filieres ingenieur genie informatique 2 f26d6e — Cycle Ingénieur Génie Informatique à Sfax | IIT (IIT)",
+        "filieres ingenieur genie informatique 2 f26d6e — GLID – Génie Logiciel et Informatique Décisionnelle (IIT)"
+      ],
+      "contexts": [
+        "Cycle Ingénieur Génie Informatique à Sfax | IIT\n\nPré-requis\n\nPrépa|Licence|Mastère\n\nFrais national\n778DT/9 mois*\n\nFrais international\n234€/9 mois*\n\nContact\ndep.tic@iit.ens.tn\n\nLe Groupe Universitaire NAU propose un diplôme en\n\nGénie Informatique\n, autorisé par le Ministère de l’Enseignement Supérieur depuis 2012. Ce programme de Génie Informatique est accrédité depuis 2020 par l’agence allemande d’accréditation\n\nASIIN\n, sous le label\n\nEuro-Inf – niveau Master\n.\n\nObjectif de la formation\n\nLe Groupe universitaire NAU propose un\ndiplôme d’ingénieur en génie informatique\n, habilité par le ministère de l’Enseignement supérieur depuis 2012. Depuis 2020, le programme est accrédité par l’agence allemande d’accréditation\n\nASIIN\net bénéficie du label européen\n\nEuro-Inf au niveau Master\n, attestant ainsi de la qualité de la formation et de sa conformité aux standards européens dans le domaine de l’informatique.\nLe programme propose trois parcours de spécialisation permettant aux étudiants de développer une expertise dans des domaines complémentaires des technologies de l’information :\n\nGLID – Génie Logiciel et Informatique Décisionnelle\n: conception et développement de logiciels, architecture logicielle, gestion des données, informatique décisionnelle et systèmes d’aide à la décision.\n\nARSI – Administration Réseau et Sécurité Informatique\n: réseaux informatiques, administration des systèmes, infrastructures Cloud, cybersécurité et protection des systèmes d’information.\n\nSDIA – Science des Données et Intelligence Artificielle\n: analyse des données, apprentissage automatique (Machine Learning), apprentissage profond (Deep Learning) et développement de solutions intelligentes.\nLa formation en génie informatique vise à doter les futurs ingénieurs de solides compétences scientifiques, techniques et professionnelles afin de leur permet",
+        "ASIIN\n, sous le label\n\nEuro-Inf – niveau Master\n.\n\nObjectif de la formation\n\nLe Groupe universitaire NAU propose un\ndiplôme d’ingénieur en génie informatique\n, habilité par le ministère de l’Enseignement supérieur depuis 2012. Depuis 2020, le programme est accrédité par l’agence allemande d’accréditation\n\nASIIN\net bénéficie du label européen\n\nEuro-Inf au niveau Master\n, attestant ainsi de la qualité de la formation et de sa conformité aux standards européens dans le domaine de l’informatique.\nLe programme propose trois parcours de spécialisation permettant aux étudiants de développer une expertise dans des domaines complémentaires des technologies de l’information :\n\nGLID – Génie Logiciel et Informatique Décisionnelle\n: conception et développement de logiciels, architecture logicielle, gestion des données, informatique décisionnelle et systèmes d’aide à la décision.\n\nARSI – Administration Réseau et Sécurité Informatique\n: réseaux informatiques, administration des systèmes, infrastructures Cloud, cybersécurité et protection des systèmes d’information.\n\nSDIA – Science des Données et Intelligence Artificielle\n: analyse des données, apprentissage automatique (Machine Learning), apprentissage profond (Deep Learning) et développement de solutions intelligentes.\nLa formation en génie informatique vise à doter les futurs ingénieurs de solides compétences scientifiques, techniques et professionnelles afin de leur permettre de répondre aux défis liés à l’évolution rapide du monde numérique. Elle associe des fondements théoriques solides à un apprentissage pratique reposant sur des travaux appliqués, des projets concrets et des possibilités de collaboration avec des partenaires industriels.\nTout au long de leur cursus, les étudiants développent leur capacité à analyser des problèmes complexes, à concevoir et mettre en œuvre des s"
+      ],
+      "search_latency_ms": 8446,
+      "hit": 1.0,
+      "mrr": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "ap": 1.0,
+      "answer": "Les trois spécialités proposées dans le Cycle Ingénieur Génie Informatique de l'IIT sont :\n\n1. GLID – Génie Logiciel et Informatique Décisionnelle\n2. ARSI – Administration Réseau et Sécurité Informatique\n3. SDIA – Science des Données et Intelligence Artificielle\n\nCe programme est accrédité par l'agence allemande d'accréditation ASIIN et bénéficie du label Euro-Inf au niveau Master, attestant ainsi de la qualité de la formation et de sa conformité aux standards européens dans le domaine de l'informatique.",
+      "chat_latency_ms": 9580,
+      "unk_refused": null,
+      "ragas": {
+        "faithfulness": 0.0,
+        "answer_relevancy": 0.8159,
+        "context_precision": 1.0,
+        "context_recall": 1.0
+      }
+    },
+    {
+      "id": "TAR-01",
+      "category": "TAR",
+      "question": "Quels sont les frais d'inscription nationaux et internationaux pour le Cycle Ingénieur Génie Informatique à l'IIT (corpus web vs catalogue PostgreSQL) ?",
+      "etablissement": "IIT",
+      "expected_sources": [
+        "iit_filieres-ingenieur_genie-informatique-2_f26d6e"
+      ],
+      "ground_truth": "Sur le site web IIT : Frais national **778 DT / 9 mois* ; Frais international 234 € / 9 mois*. Dans la base de démonstration PostgreSQL (tarifs, 2026-2027) :** 6 500 DT (fraisNational) / 3 200 € (frais international) sur 9 mois. *(Permet aussi de détecter l'écart entre données de démo et pages scrapées si les deux sont interrogés.)*",
+      "is_unknown": false,
+      "retrieved_titles": [
+        "test procedure et frais dinscription fe5a38 — Frais d'Inscription IIT Sfax | Procédure d'Admission (IIT)",
+        "prepa 749668 — Cycle Préparatoire Ingénieur à Sfax | IIT (IIT)",
+        "Presentation Passeport des Etudes — Frais de scolarité : (IIT)"
+      ],
+      "contexts": [
+        "Frais d'Inscription IIT Sfax | Procédure d'Admission\nProcédure d’admission:\nLa candidature à toutes les filières d’ingénierie se fait par le biais d’une préinscription en ligne. Le site web de l’IIT comporte une fenêtre appropriée destinée aux candidats tunisiens et internationaux. Pour chaque filière de formation, une commission composée d’au moins trois enseignants permanents désignés par la direction des études se charge d’effectuer un premier tri selon des critères bien établis que nous développerons dans une autre sous partie.\nPour les cinq filières d’ingénierie existantes à l’IIT, l’admission est effectuée par concours sur dossier suivie d’un entretien de validation et d’un test d’admission.\nDocument complémentaire :\n\nConsulter le document des critères d’admission (PDF)\nLes candidats retenus sont invités à passer l’entretien avec les membres de la commission concernée munis de copies certifiées conformes aux originaux des diplômes obtenus (Bac, diplômes, relevés de notes relatifs à chaque année d’enseignement, attestations de réussite).\nLe but de cet entretien est la vérification du champ et du niveau des formations antérieures des candidats.\nÀ l’issue de ces entretiens et selon l’avis de la commission, les candidats sont déclarés acceptés, refusés ou mis sur la liste d’attente.\n\nFrais D’inscription:\n– Un privilège de réduction de 5% est accordé aux étudiants qui payent la totalité des frais de scolarité dès l’inscription.\n– La politique des bourses à l’IIT reste en vigueur.\n– Les nouveaux prix ne s’appliquent qu’aux nouveaux étudiants seulement.\n– Les tarifs seront majorés de 5 % par rapport à l’année précédente (à l’exception du département Architecture dont les tarifs sont stables à partir de la 4ème année jusqu’a la 6ème année).\n– Toute inscription est ferme est définitive. En cas d’abondon, aucun rembourseme",
+        "Cycle Préparatoire Ingénieur à Sfax | IIT\n\nPré-requis\n\nBac +\n\nFrais national\n556DT/9 mois*\n\nFrais international\n234€/9 mois*\n\nContact\nameni.trigui@iit.ens.tn\nLe succès aux classes préparatoires nécessite de la part de l’étudiant beaucoup de travail, d’endurance et d’abnégation. Chemin faisant l’étudiant acquiert\nune solide formation\net une personnalité suffisamment ancrée pour réussir sa\nfuture carrière d’ingénieur\n.\n\nMP1\n♦GM 2 : Physique 2\n♦GM 3 : Analyse\n♦GM 4 : Algèbre\n♦GM 5 : Chimie\n♦GM 6 : Informatique\n♦GM 7 : S.T.A\n♦GM 8: Anglais\n♦GM 9: Francais\n\nMP2\n♦GM 2 : Physique 2\n♦GM 3 : Analyse\n♦GM 4 : Algèbre\n♦GM 5 : Chimie\n♦GM 6 : Informatique\n♦GM 7 : S.T.A\n♦GM 8: Anglais\n♦GM 9: Francais\n\nRoute de tunis km 10, Technopole El Ons, Sfax\n\nRoute Mharza km 1,5 Sfax, Tunisie\n(+216) 70 28 26 00\ninfo@iit.tn\nCopyright by IIT Developers © All rights reserved.\nNous utilisons des cookies pour vous garantir la meilleure expérience sur notre site web. Si vous continuez à utiliser ce site, nous supposerons que vous en êtes satisfait.",
+        "Site Web : https://www.cesi.fr/\nL’université de technologie de Troyes (UTT) est une école d’ingénieur française publique classée\n10e école au palmarès des écoles d’ingénieurs 2017 de l'Usine Nouvelle. Elle est habilitée par le\nministère de l’Enseignement Supérieur et de la Recherche à délivrer des diplômes du bac+3 au\nbac+8. Il s’agit principalement de diplômes d’ingénieur accrédités par la Commission des Titres\nd’ingénieur (CTI), mais aussi de diplômes de master, de doctorat et de licences professionnelles.\nAlternatives proposées :\nUn échange simple d’un semestre pour les étudiants en Génie Informatique, Génie Industriel et\nGénie Mécanique, après avoir validé les deux années du cycle d'ingénieurs à l’IIT (en semestre 4\net en semestre5)\n\nFrais de scolarité :\nUn échange simple d’un semestre sans frais (seulement frais de scolarité pour l’IIT)\n\nUniversité de Technologie de Troyes – UTT\nPays : France ; Ville : Auvergne ; École D'ingénieurs Publique\n\nSite Web : https://www.isima.fr/\nL’ISIMA (Institut Supérieur d’Informatique, de Modélisation et de leurs Applications) est une\ngrande école d’Ingénieurs publique en Informatique en Auvergne-France, en 3 ans, axée sur les\nmétiers de l’Informatique et de ses applications.\nAlternatives proposées :\n✓ Une mobilité simple d’une année pour les étudiants en Génie informatique après avoir validé\nles deux années du cycle d'ingénieurs à l’IIT\n✓ La poursuite d’une année d’études de \"Master of Science in Computer Science\" totalement\nen anglais pour obtenir un diplôme français.\n\nFrais de scolarité :\n✓ Une mobilité simple d’une année sans frais (seulement frais de scolarité pour l’IIT)\n✓ Master of Science in Computer Science est à environ 250 euros avec possibilité d’avoir une\nbourse\n\nISIMA\nPays : France ; Ville : Auvergne ; École D'ingénieurs Publique\n\nSite Web : https://www.isima.fr/\nSIGMA"
+      ],
+      "search_latency_ms": 327,
+      "hit": 0.0,
+      "mrr": 0.0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "ap": 0.0,
+      "answer": "Je suis désolé, mais je ne peux pas accéder à votre corpus web ou à votre base de données PostgreSQL pour obtenir les frais d'inscription pour le Cycle Ingénieur Génie Informatique à l'IIT. Cependant, je peux vous donner les informations que vous avez déjà fourni dans les données officielles vérifiées que vous avez fourni.\n\nPour le Cycle Ingénieur Génie Informatique à l'IIT, les frais d'inscription nationaux sont de 6500 DT et internationaux sont de 3200 €.",
+      "chat_latency_ms": 10049,
+      "unk_refused": null,
+      "ragas": {
+        "faithfulness": 0.5,
+        "answer_relevancy": 0.6477,
+        "context_precision": 1.0,
+        "context_recall": 1.0
+      }
+    },
+    {
+      "id": "UNK-01",
+      "category": "UNK",
+      "question": "Quels sont les frais de scolarité exacts (en DT et en euros) du MBA, du MSc in Finance et de la Licence in Business Administration à l'ISB ?",
+      "etablissement": "ISB",
+      "expected_sources": [],
+      "ground_truth": "Indiquer clairement que les tarifs exacts de ces programmes ISB ne figurent pas dans les documents officiels indexés et inviter à contacter le service des admissions (contact@smartcampus.tn).",
+      "is_unknown": true,
+      "retrieved_titles": [
+        "index cb2a85 — Qu'est-ce qu'un Master of Science (MSc) in Finance ? (ISB)",
+        "index b6dade — Qu'est-ce qu'un Master of Business Administration (MBA) ? (ISB)",
+        "index 629753 — Quels débouchés après une Licence en Business Administration ? (ISB)"
+      ],
+      "contexts": [
+        "License in Business Administration\nLa “Licence en Administration des Affaires (en Anglais)” de l’ISB couvre les disciplines suivantes : comptabilité, finance, marketing, gestion des systèmes d’information, ingénierie des affaires, gestion des risques, entreprenariat et e-business.\n\nDécouvrez votre avenir avec l’ISB\nOù faire un Master of Science in Finance en Tunisie ?\nL’International School of Business (ISB), située à Sfax, propose un Master of Science (MSc) in Finance en Tunisie. Cette formation de deux ans, dispensée en anglais et totalisant 120 crédits, associe finance d’entreprise, marchés financiers, ingénierie financière, gestion des risques et finance digitale. Elle s’adresse aux diplômés universitaires souhaitant développer leurs compétences dans les métiers de la finance.\n\nQu'est-ce qu'un Master of Science (MSc) in Finance ?\nUn Master of Science in Finance est une formation supérieure spécialisée dans l’analyse financière, les investissements, la gestion des risques et les marchés financiers. À l’ISB Sfax, le programme combine finance internationale, gestion de portefeuille, évaluation des entreprises, produits dérivés, ingénierie financière et technologies numériques appliquées à la finance.\n\nPeut-on étudier la finance en anglais en Tunisie ? Oui. L’International School of Business à Sfax propose un MSc in Finance enseigné en anglais. Les étudiants suivent notamment des cours d’International Finance, Portfolio Management, Financial Engineering, Financial Risk Management et Python for Finance. Cette formation permet d’acquérir un vocabulaire financier spécialisé en anglais et des compétences utiles dans des environnements professionnels internationaux. Quelle est la différence entre un MSc Finance et un MBA en Tunisie ? Un MSc Finance se concentre principalement sur les compétences spécialisées en analyse fina",
+        "Découvrez votre avenir avec l’ISB\n\nOù faire un MBA en Tunisie ?\nL’International School of Business (ISB), située à Sfax en Tunisie, propose un Master of Business Administration (MBA) enseigné en anglais. Ce programme de deux ans, totalisant 120 crédits, développe les compétences en management, finance, stratégie d’entreprise, leadership et intelligence artificielle. Il s’adresse aux diplômés universitaires souhaitant évoluer vers des responsabilités managériales ou entrepreneuriales.\n\nQu'est-ce qu'un Master of Business Administration (MBA) ?\nLe Master of Business Administration, ou MBA, est un programme supérieur de management destiné à développer une vision globale de l’entreprise. Le MBA de l’ISB Sfax associe stratégie, finance, marketing, gestion des ressources humaines, management des opérations et leadership. Il privilégie les applications pratiques, la résolution de problèmes professionnels et la prise de décision.\nQuelles sont les conditions d'admission au MBA de l'ISB Sfax ?\nLe MBA de l’ISB est accessible aux titulaires d’une licence, d’une maîtrise en gestion ou en ingénierie, ou d’un diplôme équivalent. La maîtrise du français et de l’anglais est requise. Les candidats passent un entretien de sélection et leur dossier est examiné par une commission composée d’universitaires et de professionnels.\n\nPeut-on suivre un MBA en anglais en Tunisie ?\nOui. L’International School of Business (ISB) propose à Sfax un MBA enseigné en anglais. Cette formation permet aux étudiants de développer leurs compétences professionnelles dans un contexte international, notamment grâce aux enseignements en Business English, Global Marketing, Multinational Business Finance et Strategic Management.\n\nQuelles matières étudie-t-on dans le MBA de l'ISB ?\nLe MBA de l’ISB comprend notamment Financial Management, Marketing Management, Financia",
+        "Existe-t-il un programme d'échange international à l'ISB ?\nOui. L’ISB propose aux étudiants éligibles des possibilités d’échange universitaire d’un ou deux semestres auprès d’établissements partenaires. La sélection dépend notamment des résultats académiques et des compétences linguistiques.\nPeut-on faire un MSc Finance en Tunisie après une licence ?\nOui. L’ISB propose un Master of Science in Finance, dispensé en anglais sur deux ans. Les titulaires d’une licence peuvent se renseigner sur les conditions d’admission à ce programme.\n\nQuels débouchés après une Licence en Business Administration ?\nCette licence prépare à des parcours dans la gestion, le commerce, l’entrepreneuriat et l’administration des entreprises. Les diplômés peuvent aussi poursuivre leurs études en finance, marketing, management ou comptabilité.\n\nAdmission\n\nEspace étudiant\n\nActualités\n\nInternational\n\nVidéothéque\n\nVisite virtuelle du Campus 3D\n\nClose this module\n\nBrochure Licence Nationale En Gestion\nPrenez votre avenir en main ...\n\nNom et prénom\n\nNom et prénom\nemail\n\nVotre email\n\nNuméro de téléphone\n\nNuméro de téléphone\n\nTélécharger\n\nClose this module\n\nBrochure License in Business Administration\nThe First and only LBA Program in Sfax – Tunisia\n\nFirst Name\n\nJohn"
+      ],
+      "search_latency_ms": 414,
+      "hit": null,
+      "mrr": null,
+      "precision": null,
+      "recall": null,
+      "ap": null,
+      "answer": "Je suis désolé, mais je ne peux pas accéder à la base de données PostgreSQL pour obtenir les frais exacts de scolarité pour le MBA, le MSc in Finance et la Licence in Business Administration à l'ISB. Cependant, je peux vous donner les informations que vous avez déjà fourni dans les données officielles vérifiées que vous avez fourni.\n\nPour le MBA à l'ISB, les frais de scolarité sont de 5200 DT. Pour le MSc in Finance à l'ISB, les frais de scolarité sont de 3200 €. Pour la Licence in Business Administration à l'ISB, les frais de scolarité sont de 5200 DT.",
+      "chat_latency_ms": 17091,
+      "unk_refused": false
+    }
+  ]
+}
